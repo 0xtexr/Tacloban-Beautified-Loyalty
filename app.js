@@ -254,13 +254,19 @@
   }
   async function loadMember() {
     const [p,c,l,n]=await Promise.all([
-      db.from("profiles").select("id,full_name,email,phone,birthday,qr_token,created_at").eq("id",user.id).single(),
+      db.from("profiles").select("id,full_name,email,phone,birthday,qr_token,created_at,photo_path").eq("id",user.id).single(),
       db.from("loyalty_cards").select("visits,cycle_number,rewards_available,updated_at").eq("customer_id",user.id).single(),
       db.from("visit_logs").select("id,action,visit_number,notes,staff_name,created_at,visit_date").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(8),
       db.from("member_notifications").select("id,title,message,created_at,read_at").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(8)
     ]);
     for(const x of [p,c,l,n]) if(x.error) throw x.error;
-    renderMember(p.data,c.data,l.data||[],n.data||[]);
+    let ownPhotoUrl="";
+    if(p.data.photo_path){
+      const {data:photoData,error:photoError}=await db.storage.from("member-profile-photos").createSignedUrl(p.data.photo_path,3600);
+      if(photoError)console.warn("Your profile photo could not be loaded:",photoError.message);
+      else ownPhotoUrl=photoData?.signedUrl||"";
+    }
+    renderMember(p.data,c.data,l.data||[],n.data||[],ownPhotoUrl);
   }
   function activity(log) {
     const redeem=log.action==="redeem_reward", title=redeem?"Reward given":"Visit "+(log.visit_number||"")+" collected";
@@ -269,10 +275,17 @@
     const entered=log.created_at?" · Entered "+dateTime(log.created_at):"";
     return '<div class="activity-item"><span class="activity-dot">'+(redeem?"♡":"✦")+'</span><div class="activity-copy"><b>'+title+'</b><small>Visit date: '+date(actualDate)+entered+(log.staff_name?" · By "+esc(log.staff_name):"")+'</small><p>'+detail+'</p></div></div>';
   }
-  function renderMember(p,c,logs,notices) {
+  function renderMember(p,c,logs,notices,ownPhotoUrl="") {
     const visits=Math.max(0,Math.min(MAX,Number(c.visits)||0)), pct=Math.round(visits/MAX*100), rewardsAvailable=Math.max(0,Number(c.rewards_available)||0);
     $("#memberFirstName").textContent=(p.full_name||"there").split(/\s+/)[0]; $("#memberFullName").textContent=p.full_name||"Member";
-    $("#memberInitials").textContent=initials(p.full_name); $("#detailName").textContent=p.full_name||"—";
+    $("#memberInitials").textContent=initials(p.full_name);
+    const ownAvatar=$("#memberProfileAvatarImage");
+    ownAvatar.src=ownPhotoUrl||"";
+    ownAvatar.hidden=!ownPhotoUrl;
+    $("#memberInitials").hidden=!!ownPhotoUrl;
+    $("#memberPhotoButton").setAttribute("aria-label",ownPhotoUrl?"Change your profile photo":"Add a profile photo");
+    $("#changeMemberProfilePhoto").textContent=ownPhotoUrl?"Change photo":"Add profile photo";
+    $("#detailName").textContent=p.full_name||"—";
     $("#detailEmail").textContent=p.email||user.email||"—"; $("#detailPhone").textContent=p.phone||"—";
     $("#detailBirthday").textContent=birthday(p.birthday); $("#detailSince").textContent=date(p.created_at);
     $("#cyclePill").textContent="CARD "+String(c.cycle_number||1).padStart(2,"0");
@@ -417,6 +430,31 @@
       if(!blob)throw new Error("The photo could not be processed. Please try another image.");
       return blob;
     }finally{URL.revokeObjectURL(objectUrl);}
+  }
+  async function uploadOwnProfilePhoto(event) {
+    const file=event.target.files&&event.target.files[0];
+    if(!file||!user?.id)return;
+    const buttons=[$("#memberPhotoButton"),$("#changeMemberProfilePhoto")].filter(Boolean);
+    buttons.forEach(button=>{button.disabled=true;});
+    try{
+      const imageBlob=await cropProfilePhoto(file);
+      const path=user.id+"/profile.webp";
+      const {error:uploadError}=await db.storage.from("member-profile-photos").upload(path,imageBlob,{
+        cacheControl:"3600",contentType:"image/webp",upsert:true
+      });
+      if(uploadError)throw uploadError;
+      const {error:saveError}=await db.rpc("set_own_member_photo",{p_photo_path:path});
+      if(saveError)throw saveError;
+      await loadMember();
+      toast("Your profile photo has been updated.");
+    }catch(error){
+      console.error("Own profile photo upload failed:",error);
+      toast(error.message||"Your profile photo could not be saved.");
+    }finally{
+      buttons.forEach(button=>{button.disabled=false;});
+      const input=$("#ownProfilePhotoInput");
+      if(input)input.value="";
+    }
   }
   async function uploadMemberPhoto(event) {
     const file=event.target.files&&event.target.files[0];
@@ -619,6 +657,10 @@
       }
     });
     $("#logoutButton").addEventListener("click",logout);$("#saveQrButton").addEventListener("click",saveQr);
+    const openOwnPhotoPicker=()=>$("#ownProfilePhotoInput").click();
+    $("#memberPhotoButton").addEventListener("click",openOwnPhotoPicker);
+    $("#changeMemberProfilePhoto").addEventListener("click",openOwnPhotoPicker);
+    $("#ownProfilePhotoInput").addEventListener("change",uploadOwnProfilePhoto);
     $("#markNotificationsRead").addEventListener("click",markRead);
     $("#startScannerButton").addEventListener("click",startScanner);$("#stopScannerButton").addEventListener("click",stopScanner);
     $("#manualQrForm").addEventListener("submit",async e=>{e.preventDefault();await stopScanner();await lookup($("#manualQrInput").value);});

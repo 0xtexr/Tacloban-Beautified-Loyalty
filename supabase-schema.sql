@@ -1426,3 +1426,50 @@ end $$;
 revoke all on function public.admin_list_members_v2() from public,anon;
 grant execute on function public.admin_list_members_v2() to authenticated;
 comment on column public.profiles.photo_path is 'Private Storage object path of member profile photo. Accessible to authenticated clinic admins only.';
+
+
+-- OPTIONAL SELF-SERVICE MEMBER PHOTOS
+-- Members may upload/view/replace/remove only their own profile image; admins retain directory photo management.
+drop policy if exists "Admins can view member profile photos" on storage.objects;
+drop policy if exists "Admins can upload member profile photos" on storage.objects;
+drop policy if exists "Admins can replace member profile photos" on storage.objects;
+drop policy if exists "Admins can remove member profile photos" on storage.objects;
+drop policy if exists "Members and admins can view profile photos" on storage.objects;
+drop policy if exists "Members and admins can upload profile photos" on storage.objects;
+drop policy if exists "Members and admins can replace profile photos" on storage.objects;
+drop policy if exists "Members and admins can remove profile photos" on storage.objects;
+
+create policy "Members and admins can view profile photos"
+on storage.objects for select to authenticated
+using(bucket_id='member-profile-photos' and (public.is_admin() or split_part(name,'/',1)=auth.uid()::text));
+
+create policy "Members and admins can upload profile photos"
+on storage.objects for insert to authenticated
+with check(bucket_id='member-profile-photos'
+  and name ~ '^[0-9a-fA-F-]{36}/profile[.]webp$'
+  and (public.is_admin() or split_part(name,'/',1)=auth.uid()::text));
+
+create policy "Members and admins can replace profile photos"
+on storage.objects for update to authenticated
+using(bucket_id='member-profile-photos' and (public.is_admin() or split_part(name,'/',1)=auth.uid()::text))
+with check(bucket_id='member-profile-photos'
+  and name ~ '^[0-9a-fA-F-]{36}/profile[.]webp$'
+  and (public.is_admin() or split_part(name,'/',1)=auth.uid()::text));
+
+create policy "Members and admins can remove profile photos"
+on storage.objects for delete to authenticated
+using(bucket_id='member-profile-photos' and (public.is_admin() or split_part(name,'/',1)=auth.uid()::text));
+
+create or replace function public.set_own_member_photo(p_photo_path text)
+returns void language plpgsql security definer
+set search_path=public,pg_temp set row_security=off as $$
+begin
+  if auth.uid() is null then raise exception 'Please sign in to update your profile photo.'; end if;
+  if p_photo_path is not null and p_photo_path <> auth.uid()::text || '/profile.webp' then
+    raise exception 'You can only set the photo for your own member profile.';
+  end if;
+  update public.profiles set photo_path=p_photo_path where id=auth.uid();
+  if not found then raise exception 'Member profile not found.'; end if;
+end $$;
+revoke all on function public.set_own_member_photo(text) from public,anon;
+grant execute on function public.set_own_member_photo(text) to authenticated;
