@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#fffaf9" />
+  <meta name="description" content="Tacloban Beautified loyalty rewards. Every visit brings you closer to a little beauty treat." />
+  <title>Tacloban Beautified | Loyalty Club</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" referrerpolicy="no-referrer"></script>
+  <script src="config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Tacloban Beautified home">
+      <span class="brand-mark">TB</span>
+      <span class="brand-copy"><strong>TACLOBAN BEAUTIFIED</strong><small>LOYALTY CLUB</small></span>
+    </a>
+    <div class="header-right">
+      <span class="mode-pill setup-required" id="modePill"><i></i> SETUP REQUIRED</span>
+      <a class="header-link" href="#how-it-works">How it works</a>
+      <button class="text-button hidden" id="logoutButton" type="button">Log out <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="auth-view" id="authView">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> A LITTLE LOVE FOR EVERY VISIT</div>
+        <h1>Beauty is better<br><em>when it rewards you.</em></h1>
+        <p class="hero-description">Your visits matter. Collect six stamps at Tacloban Beautified and unlock a little beauty treat, made just for you.</p>
+        <div class="hero-points">
+          <div class="hero-point"><span class="point-icon">✦</span><span><b>Six visits</b><small>One beautiful reward</small></span></div>
+          <div class="hero-point"><span class="point-icon">♡</span><span><b>Your own card</b><small>Track your visits online</small></span></div>
+        </div>
+        <div class="preview-card-wrap" aria-label="Preview of the six-stamp loyalty card">
+          <div class="preview-card">
+            <div class="preview-top"><div><small>YOUR BEAUTY JOURNEY</small><h3>Little visits.<br>Lovely rewards.</h3></div><span class="preview-seal">TB</span></div>
+            <div class="preview-stamps">
+              <span class="stamp filled">✦</span><span class="stamp filled">✦</span><span class="stamp filled">✦</span><span class="stamp">4</span><span class="stamp">5</span><span class="stamp reward">♡</span>
+            </div>
+            <div class="preview-footer"><span>6 VISITS TO YOUR REWARD</span><span>01 / 06</span></div>
+          </div>
+          <div class="floating-note"><span>✧</span> Your next visit brings you closer</div>
+        </div>
+      </div>
+
+      <div class="auth-card" id="authCard">
+        <div class="auth-heading">
+          <span class="mini-kicker" id="formKicker">WELCOME BACK</span>
+          <h2 id="formTitle">Your beauty<br>journey continues.</h2>
+          <p id="formSubtitle">Sign in to see your loyalty card and visits.</p>
+        </div>
+        <div class="auth-tabs" role="tablist" aria-label="Account type">
+          <button class="auth-tab active" data-mode="memberLogin" type="button" role="tab" aria-selected="true">Member login</button>
+          <button class="auth-tab" data-mode="register" type="button" role="tab" aria-selected="false">Register</button>
+          <button class="auth-tab admin-tab" data-mode="adminLogin" type="button" role="tab" aria-selected="false">Admin</button>
+        </div>
+        <form id="authForm" class="auth-form" novalidate></form>
+        <p class="form-message" id="authMessage" role="status" aria-live="polite"></p>
+        <div class="setup-notice hidden" id="setupNotice" role="status">
+          <b>Website setup is not finished yet.</b>
+          <span>Connect the clinic's Supabase project in <code>config.js</code> before creating real customer or team accounts. Demo sign-ins are disabled.</span>
+        </div>
+        <div class="auth-footnote"><span class="lock-icon">⌑</span> Secure personal accounts. Team access is granted by the clinic owner.</div>
+      </div>
+    </section>
+
+    <section class="how-section" id="how-it-works">
+      <div class="section-heading"><span class="mini-kicker">SIMPLE. SWEET. REWARDING.</span><h2>How your loyalty card works</h2><p>Every eligible visit earns one stamp. Complete all six and ask our team to redeem your reward.</p></div>
+      <div class="steps-grid">
+        <article class="step-card"><span class="step-number">01</span><div class="step-icon">♡</div><h3>Create your account</h3><p>Register once to get your six-visit card and personal QR code.</p></article>
+        <article class="step-card"><span class="step-number">02</span><div class="step-icon">▦</div><h3>Show your QR code</h3><p>Our team scans your personal QR and confirms one stamp for your visit.</p></article>
+        <article class="step-card"><span class="step-number">03</span><div class="step-icon">🎀</div><h3>Enjoy your reward</h3><p>Show your completed card to our team to redeem your treat.</p></article>
+      </div>
+      <p class="terms-note">One stamp per member per Manila calendar day, added by authorized clinic staff after QR check-in. The card holds a maximum of six stamps. After redemption, a new six-visit card begins.</p>
+    </section>
+
+    <section class="dashboard hidden" id="memberDashboard">
+      <div class="dashboard-topline"><div><span class="mini-kicker">YOUR PERSONAL BEAUTY CLUB</span><h1>Lovely to see you, <em id="memberFirstName">there</em>.</h1><p class="muted">Your beauty visits, all in one beautiful place.</p></div><div class="member-chip"><span class="member-avatar" id="memberInitials">TB</span><span><b id="memberFullName">Member</b><small>LOYALTY MEMBER</small></span></div></div>
+      <div class="member-layout">
+        <div class="loyalty-panel">
+          <div class="panel-top"><div><span class="mini-kicker">TACLOBAN BEAUTIFIED</span><h2>Your loyalty card</h2></div><span class="cycle-pill" id="cyclePill">CARD 01</span></div>
+          <p class="muted small">A little thank-you for choosing us, one visit at a time.</p>
+          <div class="stamp-grid" id="memberStampGrid"></div>
+          <div class="progress-row"><span id="progressText">0 of 6 visits collected</span><b id="progressPercent">0%</b></div>
+          <div class="progress-track"><span id="progressBar"></span></div>
+          <div class="reward-banner" id="rewardBanner"><span class="reward-icon">✧</span><div><b id="rewardTitle">Your reward is on its way</b><p id="rewardDescription">Collect six visits to unlock your beauty treat.</p></div></div>
+        </div>
+        <div class="member-side">
+          <div class="qr-panel info-panel">
+            <div class="qr-panel-heading"><div><span class="mini-kicker">YOUR PERSONAL CHECK-IN</span><h3>Your loyalty QR code</h3></div><span class="qr-spark">✦</span></div>
+            <p class="muted small">Show this QR code to our clinic team whenever you visit. They will scan it to add your stamp.</p>
+            <div class="member-qr-frame"><div id="memberQr" aria-label="Your unique loyalty QR code"></div></div>
+            <code class="qr-code-text" id="memberQrCode">Preparing your secure code…</code>
+            <button class="qr-save-button" id="saveQrButton" type="button">↓ Save my QR code</button>
+            <p class="qr-note">Keep this code private. Clinic staff will use it to find your loyalty account.</p>
+          </div>
+          <div class="info-panel"><span class="mini-kicker">YOUR ACCOUNT</span><h3>Member details</h3><div class="info-line"><span>Name</span><b id="detailName">—</b></div><div class="info-line"><span>Email</span><b id="detailEmail">—</b></div><div class="info-line"><span>Mobile</span><b id="detailPhone">—</b></div><div class="info-line"><span>Birthday</span><b id="detailBirthday">—</b></div><div class="info-line"><span>Member since</span><b id="detailSince">—</b></div></div>
+          <div class="info-panel activity-panel"><div class="activity-heading"><div><span class="mini-kicker">CLINIC UPDATES</span><h3>Your visit notifications</h3></div><button class="mark-read-button" id="markNotificationsRead" type="button">Mark read</button></div><div id="memberNotifications" class="activity-list"><p class="muted">Your visit updates will appear here.</p></div></div>
+          <div class="info-panel activity-panel"><div class="activity-heading"><div><span class="mini-kicker">YOUR JOURNEY</span><h3>Recent activity</h3></div><span class="activity-spark">✦</span></div><div id="memberActivity" class="activity-list"><p class="muted">Your visits will appear here.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="dashboard hidden" id="adminDashboard">
+      <div class="dashboard-topline admin-topline"><div><span class="mini-kicker">STAFF CONTROL CENTER</span><h1>Welcome to the <em>back office.</em></h1><p class="muted">Manage members, record visits, and redeem completed cards.</p></div><div class="admin-chip"><span class="admin-avatar">✦</span><span><b id="adminName">Clinic Admin</b><small>AUTHORIZED ADMIN</small></span></div></div>
+      <section class="checkin-workspace" aria-labelledby="checkinHeading">
+        <div class="checkin-intro"><span class="checkin-icon">▦</span><div><span class="mini-kicker">FAST CLINIC CHECK-IN</span><h2 id="checkinHeading">Scan a member's QR code</h2><p class="muted small">Point your phone camera at the member's personal loyalty QR. Review the account, then confirm the visit.</p></div></div>
+        <div class="checkin-controls"><button class="scan-button" id="startScannerButton" type="button"><span>▦</span> Scan with camera</button><button class="scan-stop-button hidden" id="stopScannerButton" type="button">Stop camera</button></div>
+        <div class="scanner-frame hidden" id="scannerFrame"><div id="qrReader"></div><p class="scanner-help">Allow camera access when your browser asks. Use a secure HTTPS website for camera scanning.</p></div>
+        <form class="manual-qr-form" id="manualQrForm"><label for="manualQrInput">Can't scan? Enter or paste the member's QR code</label><div class="manual-qr-row"><input id="manualQrInput" type="text" autocomplete="off" placeholder="TBLOYALTY:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" required><button type="submit">Find member</button></div></form>
+        <div class="scan-result hidden" id="scanResult" aria-live="polite"></div>
+      </section>
+      <div class="stats-grid">
+        <div class="stat-card"><span class="stat-icon">♧</span><span class="stat-label">TOTAL MEMBERS</span><strong id="statMembers">0</strong><small>Registered loyalty accounts</small></div>
+        <div class="stat-card"><span class="stat-icon">✦</span><span class="stat-label">VISITS COLLECTED</span><strong id="statVisits">0</strong><small>Across all active cards</small></div>
+        <div class="stat-card"><span class="stat-icon">🎀</span><span class="stat-label">REWARDS READY</span><strong id="statRewards">0</strong><small>Six visits completed</small></div>
+        <div class="stat-card"><span class="stat-icon">♡</span><span class="stat-label">REWARDS REDEEMED</span><strong id="statRedeemed">0</strong><small>All-time redemptions</small></div>
+      </div>
+      <section class="admin-insights" aria-label="Clinic loyalty reports">
+        <article class="report-card report-daily"><div class="report-kicker">TODAY'S REPORT</div><h3>Check-ins today</h3><strong id="reportTodayCheckins">0</strong><p>Confirmed eligible clinic visits today, Manila time</p></article>
+        <article class="report-card report-monthly"><div class="report-card-heading"><div><div class="report-kicker">PERFORMANCE</div><h3>Visits by month</h3></div><span class="report-tag">LAST 6 MONTHS</span></div><div id="monthlyVisitsChart" class="monthly-chart"><p class="muted small">Monthly visits will appear here.</p></div></article>
+        <article class="report-card report-birthdays"><div class="report-card-heading"><div><div class="report-kicker">MEMBER CARE</div><h3>Birthdays this month</h3></div><span class="report-spark">✧</span></div><div id="birthdayList" class="report-list"><p class="muted small">No birthdays recorded for this month.</p></div></article>
+        <article class="report-card report-leaderboard"><div class="report-card-heading"><div><div class="report-kicker">LOYALTY CLUB</div><h3>Top members</h3></div><span class="report-spark">✦</span></div><div id="loyaltyLeaderboard" class="report-list"><p class="muted small">Member rankings will appear here.</p></div></article>
+        <article class="report-card report-activity"><div class="report-card-heading"><div><div class="report-kicker">TEAM ACCOUNTABILITY</div><h3>Recent clinic activity</h3></div><span class="report-tag">STAFF TRACKED</span></div><div id="adminRecentActivity" class="activity-list"><p class="muted small">Recent check-ins and redemptions will appear here.</p></div></article>
+      </section>
+      <div class="admin-workspace">
+        <div class="workspace-heading"><div><span class="mini-kicker">MEMBER DIRECTORY</span><h2>Your loyalty members</h2><p class="muted small">Select a member to record a visit or redeem their reward.</p></div><div class="search-box"><span>⌕</span><input id="memberSearch" type="search" placeholder="Search name, email or mobile" aria-label="Search members"></div></div>
+        <div class="member-table-wrap"><table class="member-table"><thead><tr><th>MEMBER</th><th>VISITS</th><th>CARD STATUS</th><th class="actions-heading">ACTIONS</th></tr></thead><tbody id="adminMemberRows"></tbody></table><div id="emptyMembers" class="empty-state hidden"><span>♡</span><b>No members found</b><p>Try a different search or register a test member.</p></div></div>
+      </div>
+      <div class="admin-footnote"><span>ⓘ</span> Each member can collect up to six visits per card. Redeeming a completed reward starts a new card cycle.</div>
+    </section>
+
+    <div class="history-modal hidden" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="history-backdrop" data-close-history></div><div class="history-card"><button type="button" class="modal-close" data-close-history aria-label="Close">×</button><span class="mini-kicker">MEMBER RECORD</span><h2 id="historyTitle">Visit history</h2><p class="muted" id="historySubtitle"></p><div id="adminHistoryList" class="activity-list"></div></div>
+    </div>
+  </main>
+  <footer class="site-footer"><div class="footer-brand"><span class="brand-mark small-mark">TB</span><span><b>TACLOBAN BEAUTIFIED</b><small>BEAUTY. CONFIDENCE. YOU.</small></span></div><p>Made with care for our beautiful community.</p><span class="footer-year">© <span id="year"></span> TACLOBAN BEAUTIFIED</span></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
