@@ -837,3 +837,6 @@ create policy notifications_read_own
 
 revoke all on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
+
+-- Index staff attribution for efficient activity and history lookups.
+create index if not exists visit_logs_admin_id_idx on public.visit_logs(admin_id);
