@@ -808,3 +808,32 @@ $$;
 
 revoke all on function public.admin_lookup_customer_by_qr(uuid) from public, anon;
 grant execute on function public.admin_lookup_customer_by_qr(uuid) to authenticated;
+
+-- FINAL SECURITY HARDENING
+-- Keep the signup helper callable by the auth.users trigger, not directly through the Data API.
+revoke execute on function public.handle_new_loyalty_customer()
+  from public, anon, authenticated;
+
+-- Preserve the self-or-admin visibility rules while applying auth checks once per statement.
+drop policy if exists cards_read_self_or_admin on public.loyalty_cards;
+create policy cards_read_self_or_admin
+  on public.loyalty_cards for select to authenticated
+  using (customer_id = (select auth.uid()) or (select public.is_admin()));
+
+drop policy if exists profiles_read_self_or_admin on public.profiles;
+create policy profiles_read_self_or_admin
+  on public.profiles for select to authenticated
+  using (id = (select auth.uid()) or (select public.is_admin()));
+
+drop policy if exists logs_read_self_or_admin on public.visit_logs;
+create policy logs_read_self_or_admin
+  on public.visit_logs for select to authenticated
+  using (customer_id = (select auth.uid()) or (select public.is_admin()));
+
+drop policy if exists notifications_read_own on public.member_notifications;
+create policy notifications_read_own
+  on public.member_notifications for select to authenticated
+  using (customer_id = (select auth.uid()));
+
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
