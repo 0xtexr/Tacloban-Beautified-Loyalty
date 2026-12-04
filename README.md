@@ -145,3 +145,7 @@ The website now prevents rapid repeated email requests in the same browser, give
 - If a user has already submitted signup, try Member/Admin login or the password recovery link before creating another account.
 - Use the newest confirmation or recovery email only. Links are single-use and expire.
 - Keep email confirmations enabled. Do not disable confirmation simply to bypass the built-in sender limit.
+
+
+## Member registration details
+New loyalty registrations require a full name, mobile number, home address (including barangay and city/municipality), birthday, email address, and password. Member addresses are stored in the protected Supabase member profile and displayed to authorized clinic admins in the Admin member directory. Existing accounts remain intact; older profiles without an address will show "Not provided" until the clinic collects it.
