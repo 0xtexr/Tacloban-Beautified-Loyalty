@@ -1378,8 +1378,8 @@ grant execute on function public.admin_list_members_v2() to authenticated;
 -- PRIVATE MEMBER PROFILE PHOTOS: only authenticated clinic admins can upload/read/replace photos.
 alter table public.profiles add column if not exists photo_path text;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-values('member-profile-photos','member-profile-photos',false,5242880,array['image/webp']::text[])
-on conflict(id) do update set public=false,file_size_limit=5242880,allowed_mime_types=array['image/webp']::text[];
+values('member-profile-photos','member-profile-photos',false,null,null)
+on conflict(id) do update set public=false,file_size_limit=null,allowed_mime_types=null;
 
 drop policy if exists "Admins can view member profile photos" on storage.objects;
 create policy "Admins can view member profile photos" on storage.objects for select to authenticated

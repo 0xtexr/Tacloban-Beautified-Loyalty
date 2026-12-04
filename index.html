@@ -86,7 +86,7 @@
 
     <section class="dashboard hidden" id="memberDashboard">
       <div class="dashboard-topline"><div><span class="mini-kicker">YOUR PERSONAL BEAUTY CLUB</span><h1>Lovely to see you, <em id="memberFirstName">there</em>.</h1><p class="muted">Your beauty visits, all in one beautiful place.</p></div><div class="member-chip member-profile-chip"><button class="member-avatar member-avatar-control" id="memberPhotoButton" type="button" aria-label="Add a profile photo"><span id="memberInitials">TB</span><img id="memberProfileAvatarImage" alt="" hidden><span class="member-avatar-camera" aria-hidden="true">＋</span></button><span class="member-chip-info"><b id="memberFullName">Member</b><small>LOYALTY MEMBER</small><button class="member-photo-change" id="changeMemberProfilePhoto" type="button">Add profile photo</button></span></div></div>
-      <input id="ownProfilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <input id="ownProfilePhotoInput" type="file" accept="image/*" hidden>
       <div class="member-layout">
         <div class="loyalty-panel">
           <div class="panel-top"><div><span class="mini-kicker">TACLOBAN BEAUTIFIED</span><h2>Your loyalty card</h2></div><span class="cycle-pill" id="cyclePill">CARD 01</span></div>
@@ -136,7 +136,7 @@
       </section>
       <div class="admin-workspace">
         <div class="workspace-heading"><div><span class="mini-kicker">MEMBER DIRECTORY</span><h2>Your loyalty members</h2><p class="muted small">Select a member to record a visit or redeem their reward.</p></div><div class="member-directory-tools"><div class="search-box"><span>⌕</span><input id="memberSearch" type="search" placeholder="Search name, email, phone or address" aria-label="Search members"></div><span class="photo-guidance">Select a member's photo to add or change it</span></div></div>
-        <input id="memberProfilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <input id="memberProfilePhotoInput" type="file" accept="image/*" hidden>
         <div class="member-table-wrap"><table class="member-table"><thead><tr><th>MEMBER</th><th>PHONE NUMBER</th><th>ADDRESS</th><th>BIRTHDAY</th><th>VISITS</th><th>CARD STATUS</th><th class="actions-heading">ACTIONS</th></tr></thead><tbody id="adminMemberRows"></tbody></table><div id="emptyMembers" class="empty-state hidden"><span>♡</span><b>No members found</b><p>Try a different search or register a member.</p></div></div>
       </div>
       <section class="admin-workspace membership-log" aria-labelledby="membershipLogHeading">

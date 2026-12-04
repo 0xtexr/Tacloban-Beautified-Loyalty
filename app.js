@@ -408,8 +408,9 @@
     $("#memberProfilePhotoInput").click();
   }
   async function cropProfilePhoto(file) {
-    if(!file||!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Choose a JPG, PNG or WebP image.");
-    if(file.size>5*1024*1024)throw new Error("Please choose an image smaller than 5 MB.");
+    if(!file)throw new Error("Please choose a photo.");
+    if(file.type&&!file.type.startsWith("image/"))throw new Error("Please choose an image file.");
+    if(!file.size)throw new Error("That image is empty. Please choose another photo.");
     const objectUrl=URL.createObjectURL(file);
     try{
       const image=new Image();
