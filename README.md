@@ -21,7 +21,7 @@ A mobile-friendly six-visit loyalty website for Tacloban Beautified. Customers r
 3. Open `supabase-schema.sql` in this repository, copy the entire file into SQL Editor, and click **Run**. It is designed to create the tables, authentication trigger, security policies and protected functions. It also includes safe upgrades for birthday fields, team attribution, reports and in-app notifications.
 4. In **Authentication → Sign In / Providers**, enable Email sign-in. Keep email confirmation enabled for production and configure a reliable SMTP sender before inviting many customers.
 5. In Supabase **Project Settings → API Keys**, copy the **Project URL** and **Publishable key** (older projects may label the browser-safe key `anon`).
-6. In the repository, open `config.js` and replace the empty values:
+6. The live repository is already connected to the active clinic project using its browser-safe Project URL and Publishable Key. Do not replace these with a secret key. If rebuilding the project elsewhere, put the matching Project URL and Publishable Key into `config.js`:
    ```js
    window.BEAUTIFIED_SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
    window.BEAUTIFIED_SUPABASE_ANON_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
@@ -39,12 +39,14 @@ A mobile-friendly six-visit loyalty website for Tacloban Beautified. Customers r
 5. Your address will be:
    `https://0xtexr.github.io/Tacloban-Beautified-Loyalty/`
 
-## 3. Configure Supabase redirects
+## 3. Configure Supabase redirects (one dashboard setting still required)
 
-After GitHub Pages is active, open Supabase **Authentication → URL Configuration**:
+Open Supabase **Authentication → URL Configuration**:
 
 - Site URL: `https://0xtexr.github.io/Tacloban-Beautified-Loyalty/`
-- Add this to Allowed Redirect URLs: `https://0xtexr.github.io/Tacloban-Beautified-Loyalty/**`
+- Add this exact address to Allowed Redirect URLs: `https://0xtexr.github.io/Tacloban-Beautified-Loyalty/`
+
+The customer registration code sends email confirmation back to the current website URL. Supabase still needs the published address on its allow-list.
 
 ## 4. Create the owner's real admin account
 
