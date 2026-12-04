@@ -100,6 +100,7 @@
     const fields=reg
       ? '<div class="field"><label for="fullName">FULL NAME</label><input id="fullName" name="full_name" autocomplete="name" placeholder="e.g. Andrea Reyes" required maxlength="100"></div>'+
         '<div class="field"><label for="phone">MOBILE NUMBER</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="09XX XXX XXXX" required maxlength="25"></div>'+
+        '<div class="field"><label for="address">HOME ADDRESS <span class="required-label">REQUIRED</span></label><textarea id="address" name="address" autocomplete="street-address" placeholder="House/Unit, Street, Barangay, City/Municipality, Province" required minlength="5" maxlength="400" rows="3"></textarea><small class="field-hint">Please include your barangay and city or municipality.</small></div>'+
         '<div class="field"><label for="birthday">BIRTHDAY <span class="required-label">REQUIRED</span></label><input id="birthday" name="birthday" type="date" autocomplete="bday" required max="'+new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())+'"></div>'+
         '<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"></div>'+
         '<div class="field"><label for="password">CREATE PASSWORD</label><input id="password" name="password" type="password" autocomplete="new-password" placeholder="Use at least 12 characters" required minlength="12"></div>'+
@@ -202,9 +203,11 @@
   async function register(data) {
     if(!ready) throw new Error("The clinic database has not been connected yet.");
     const full=String(data.get("full_name")||"").trim(), phone=String(data.get("phone")||"").trim();
+    const address=String(data.get("address")||"").trim();
     const bday=String(data.get("birthday")||"").trim(), email=String(data.get("email")||"").trim().toLowerCase(), pass=String(data.get("password")||"");
     if(full.length<2) throw new Error("Please enter your full name.");
     if(phone.length<7) throw new Error("Please enter a valid mobile number.");
+    if(address.length<5) throw new Error("Please enter your complete home address.");
     if(!bday) throw new Error("Please enter your birthday. It is required for your membership.");
     if(Number.isNaN(new Date(bday+"T00:00:00").getTime())) throw new Error("Please enter a valid birthday.");
     const todayManila=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -216,7 +219,7 @@
       const {data:res,error}=await db.auth.signUp({
         email,
         password:pass,
-        options:{emailRedirectTo:redirectTo,data:{full_name:full,phone,birthday:bday}}
+        options:{emailRedirectTo:redirectTo,data:{full_name:full,phone,address,birthday:bday}}
       });
       if(error) throw error;
       cooldown.success();
@@ -294,7 +297,7 @@
 
   async function loadAdmin() {
     const [m,r,a]=await Promise.all([
-      db.rpc("admin_list_members"),
+      db.rpc("admin_list_members_v2"),
       db.rpc("admin_dashboard_report"),
       db.rpc("admin_list_membership_activity",{p_limit:100,p_offset:0})
     ]);
@@ -322,10 +325,10 @@
   }
   function renderRows(term) {
     const q=String(term||"").toLowerCase();
-    const filtered=members.filter(m=>[m.full_name,m.email,m.phone,m.birthday].some(v=>String(v||"").toLowerCase().includes(q)));
+    const filtered=members.filter(m=>[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q)));
     $("#adminMemberRows").innerHTML=filtered.map(m=>{
       const ready=m.visits===MAX, stamps=Array.from({length:MAX},(_,i)=>'<i class="'+(i<m.visits?"on":"")+'"></i>').join("");
-      return '<tr><td><div class="person-cell"><span class="person-avatar">'+esc(initials(m.full_name))+'</span><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+(ready?" ready":"")+'">'+(ready?"REWARD READY":(MAX-m.visits)+" TO GO")+'</span></td><td><div class="action-buttons"><button class="small-action" data-action="add" data-id="'+m.id+'" '+(ready?"disabled":"")+'>+ Add visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+'>Redeem</button><button class="small-action" data-action="history" data-id="'+m.id+'">History</button></div></td></tr>';
+      return '<tr><td><div class="person-cell"><span class="person-avatar">'+esc(initials(m.full_name))+'</span><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+(ready?" ready":"")+'">'+(ready?"REWARD READY":(MAX-m.visits)+" TO GO")+'</span></td><td><div class="action-buttons"><button class="small-action" data-action="add" data-id="'+m.id+'" '+(ready?"disabled":"")+'>+ Add visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+'>Redeem</button><button class="small-action" data-action="history" data-id="'+m.id+'">History</button></div></td></tr>';
     }).join("");
     $("#emptyMembers").classList.toggle("hidden",filtered.length!==0);
     $("#adminMemberRows").closest("table").classList.toggle("hidden",filtered.length===0);

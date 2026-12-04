@@ -935,3 +935,95 @@ $$;
 
 revoke execute on function public.handle_new_loyalty_customer()
   from public, anon, authenticated;
+
+
+-- Member address capture and admin-only directory access.
+alter table public.profiles
+  add column if not exists address text not null default '';
+
+create or replace function public.handle_new_loyalty_customer()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  member_birthday date;
+  member_address text;
+begin
+  if nullif(trim(new.raw_user_meta_data ->> 'birthday'), '') is null then
+    raise exception 'Birthday is required to create a loyalty membership account.';
+  end if;
+  member_birthday := (new.raw_user_meta_data ->> 'birthday')::date;
+  if member_birthday > (now() at time zone 'Asia/Manila')::date then
+    raise exception 'Birthday cannot be in the future.';
+  end if;
+
+  member_address := nullif(trim(new.raw_user_meta_data ->> 'address'), '');
+  if member_address is null then
+    raise exception 'Home address is required to create a loyalty membership account.';
+  end if;
+
+  insert into public.profiles (id, full_name, email, phone, birthday, address)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), 'New Member'),
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data ->> 'phone', ''),
+    member_birthday,
+    member_address
+  )
+  on conflict (id) do update set
+    full_name = excluded.full_name,
+    email = excluded.email,
+    phone = excluded.phone,
+    birthday = excluded.birthday,
+    address = excluded.address;
+
+  insert into public.loyalty_cards (customer_id, visits, cycle_number)
+  values (new.id, 0, 1)
+  on conflict (customer_id) do nothing;
+  return new;
+end;
+$$;
+
+revoke execute on function public.handle_new_loyalty_customer()
+  from public, anon, authenticated;
+
+create or replace function public.admin_list_members_v2()
+returns table (
+  id uuid,
+  full_name text,
+  email text,
+  phone text,
+  birthday date,
+  address text,
+  qr_token uuid,
+  created_at timestamptz,
+  visits smallint,
+  cycle_number integer,
+  updated_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+set row_security = off
+as $$
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Admin access required';
+  end if;
+  return query
+  select p.id, p.full_name, p.email, p.phone, p.birthday, p.address,
+         p.qr_token, p.created_at, coalesce(c.visits, 0)::smallint,
+         coalesce(c.cycle_number, 1)::integer, c.updated_at
+  from public.profiles p
+  left join public.loyalty_cards c on c.customer_id = p.id
+  where not exists (select 1 from public.admins a where a.user_id = p.id)
+  order by p.created_at desc;
+end;
+$$;
+
+revoke all on function public.admin_list_members_v2() from public, anon;
+grant execute on function public.admin_list_members_v2() to authenticated;
