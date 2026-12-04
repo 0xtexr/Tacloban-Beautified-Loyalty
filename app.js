@@ -7,7 +7,7 @@
   const ready = !!(window.BEAUTIFIED_SUPABASE_URL && window.BEAUTIFIED_SUPABASE_ANON_KEY &&
     window.supabase && typeof window.supabase.createClient === "function");
   const db = ready ? window.supabase.createClient(window.BEAUTIFIED_SUPABASE_URL, window.BEAUTIFIED_SUPABASE_ANON_KEY) : null;
-  let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
+  let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, missedVisitMemberId = null, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
 
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const initials = (n) => String(n || "TB").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase() || "TB";
@@ -15,6 +15,7 @@
   const birthday = (v) => { if (!v) return "Not provided"; const d = new Date(String(v).slice(0,10)+"T00:00:00"); return Number.isNaN(d.getTime()) ? "Not provided" : d.toLocaleDateString("en-PH",{month:"long",day:"numeric"}); };
   const fullBirthday = (v) => { if (!v) return "Not provided"; const d = new Date(String(v).slice(0,10)+"T00:00:00"); return Number.isNaN(d.getTime()) ? "Not provided" : d.toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"}); };
   const dateTime = (v) => { if (!v) return "—"; const d = new Date(v); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}); };
+  const manilaToday = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   function message(text, type) { $("#authMessage").textContent = text || ""; $("#authMessage").className = "form-message" + (type ? " " + type : ""); }
   function isEmailRateLimit(error) {
     const text = String(error?.message || "") + " " + String(error?.code || "");
@@ -255,7 +256,7 @@
     const [p,c,l,n]=await Promise.all([
       db.from("profiles").select("id,full_name,email,phone,birthday,qr_token,created_at").eq("id",user.id).single(),
       db.from("loyalty_cards").select("visits,cycle_number,updated_at").eq("customer_id",user.id).single(),
-      db.from("visit_logs").select("id,action,visit_number,notes,staff_name,created_at").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(8),
+      db.from("visit_logs").select("id,action,visit_number,notes,staff_name,created_at,visit_date").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(8),
       db.from("member_notifications").select("id,title,message,created_at,read_at").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(8)
     ]);
     for(const x of [p,c,l,n]) if(x.error) throw x.error;
@@ -263,8 +264,10 @@
   }
   function activity(log) {
     const redeem=log.action==="redeem_reward", title=redeem?"Reward redeemed":"Visit "+(log.visit_number||"")+" collected";
+    const actualDate=log.visit_date||log.created_at;
     const detail=redeem?"A new six-visit card has started.":"Card visit recorded"+(log.notes?" · "+esc(log.notes):"");
-    return '<div class="activity-item"><span class="activity-dot">'+(redeem?"♡":"✦")+'</span><div class="activity-copy"><b>'+title+'</b><small>'+date(log.created_at)+(log.staff_name?" · "+esc(log.staff_name):"")+'</small><p>'+detail+'</p></div></div>';
+    const entered=log.created_at?" · Entered "+dateTime(log.created_at):"";
+    return '<div class="activity-item"><span class="activity-dot">'+(redeem?"♡":"✦")+'</span><div class="activity-copy"><b>'+title+'</b><small>Visit date: '+date(actualDate)+entered+(log.staff_name?" · By "+esc(log.staff_name):"")+'</small><p>'+detail+'</p></div></div>';
   }
   function renderMember(p,c,logs,notices) {
     const visits=Math.max(0,Math.min(MAX,Number(c.visits)||0)), pct=Math.round(visits/MAX*100);
@@ -319,7 +322,7 @@
     $("#monthlyVisitsChart").innerHTML=monthly.length?monthly.map(x=>'<div class="month-bar-row"><span>'+esc(x.month)+'</span><div class="month-bar-track"><i style="width:'+Math.round((Number(x.visits)||0)/max*100)+'%"></i></div><b>'+Number(x.visits||0)+'</b></div>').join(""):'<p class="muted small">No monthly visit data yet.</p>';
     $("#birthdayList").innerHTML=(report.birthdays||[]).map(x=>'<div class="report-person-row"><span class="report-person-avatar">♡</span><span><b>'+esc(x.full_name)+'</b><small>'+birthday(x.birthday)+'</small></span><span class="report-person-extra">'+esc(x.phone||"")+'</span></div>').join("")||'<p class="muted small">No member birthdays recorded this month.</p>';
     $("#loyaltyLeaderboard").innerHTML=(report.leaderboard||[]).map((x,i)=>'<div class="report-person-row"><span class="rank-number">'+(i+1)+'</span><span><b>'+esc(x.full_name)+'</b><small>'+Number(x.total_visits||0)+' lifetime visits · '+Number(x.total_redemptions||0)+' rewards</small></span></div>').join("")||'<p class="muted small">Member rankings will appear after visits are recorded.</p>';
-    $("#adminRecentActivity").innerHTML=(report.recent_activity||[]).map(x=>'<div class="activity-item"><span class="activity-dot">'+(x.action==="redeem_reward"?"♡":"✦")+'</span><div class="activity-copy"><b>'+esc(x.customer_name||"Member")+(x.action==="redeem_reward"?" redeemed a reward":" checked in · visit "+Number(x.visit_number||0))+'</b><small>'+date(x.created_at)+' · By '+esc(x.staff_name||"Unavailable")+'</small><p>'+(x.action==="redeem_reward"?"Reward redemption recorded":"Visit recorded"+(x.notes?" · "+esc(x.notes):""))+'</p></div></div>').join("")||'<p class="muted small">No clinic activity has been recorded yet.</p>';
+    $("#adminRecentActivity").innerHTML=(report.recent_activity||[]).map(x=>'<div class="activity-item"><span class="activity-dot">'+(x.action==="redeem_reward"?"♡":"✦")+'</span><div class="activity-copy"><b>'+esc(x.customer_name||"Member")+(x.action==="redeem_reward"?" redeemed a reward":" checked in · visit "+Number(x.visit_number||0))+'</b><small>Visit date: '+date(x.visit_date||x.created_at)+' · Entered '+dateTime(x.created_at)+' · By '+esc(x.staff_name||"Unavailable")+'</small><p>'+(x.action==="redeem_reward"?"Reward redemption recorded":"Visit recorded"+(x.notes?" · "+esc(x.notes):""))+'</p></div></div>').join("")||'<p class="muted small">No clinic activity has been recorded yet.</p>';
     renderRows($("#memberSearch").value||"");
     renderMembershipLog($("#activitySearch").value||"");
   }
@@ -328,7 +331,7 @@
     const filtered=members.filter(m=>[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q)));
     $("#adminMemberRows").innerHTML=filtered.map(m=>{
       const ready=m.visits===MAX, stamps=Array.from({length:MAX},(_,i)=>'<i class="'+(i<m.visits?"on":"")+'"></i>').join("");
-      return '<tr><td><div class="person-cell"><span class="person-avatar">'+esc(initials(m.full_name))+'</span><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+(ready?" ready":"")+'">'+(ready?"REWARD READY":(MAX-m.visits)+" TO GO")+'</span></td><td><div class="action-buttons"><button class="small-action" data-action="add" data-id="'+m.id+'" '+(ready?"disabled":"")+'>+ Add visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+'>Redeem</button><button class="small-action" data-action="history" data-id="'+m.id+'">History</button></div></td></tr>';
+      return '<tr><td><div class="person-cell"><span class="person-avatar">'+esc(initials(m.full_name))+'</span><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+(ready?" ready":"")+'">'+(ready?"REWARD READY":(MAX-m.visits)+" TO GO")+'</span></td><td><div class="action-buttons"><button class="small-action" data-action="add" data-id="'+m.id+'" '+(ready?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(ready?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+'>Redeem</button><button class="small-action" data-action="history" data-id="'+m.id+'">History</button></div></td></tr>';
     }).join("");
     $("#emptyMembers").classList.toggle("hidden",filtered.length!==0);
     $("#adminMemberRows").closest("table").classList.toggle("hidden",filtered.length===0);
@@ -340,7 +343,7 @@
       const redeem=x.action==="redeem_reward";
       const action=redeem?"Reward redeemed":"Visit checked in";
       const detail=redeem?"Six-visit card redeemed":("Visit "+Number(x.visit_number||0)+" of "+MAX);
-      return '<tr><td><span class="activity-log-date">'+esc(dateTime(x.created_at))+'</span></td><td><div class="person-info activity-member"><b>'+esc(x.customer_name||"Unnamed member")+'</b><small>'+esc(x.customer_email||"")+'</small></div></td><td><span class="member-contact">'+esc(x.customer_phone||"Not provided")+'</span></td><td><span class="activity-log-pill'+(redeem?" redeemed":"")+'">'+action+'</span><small class="activity-log-detail">'+detail+(x.notes?" · "+esc(x.notes):"")+'</small></td><td><span class="staff-name">'+esc(x.staff_name||"Unavailable")+'</span></td></tr>';
+      return '<tr><td><span class="activity-log-date">'+esc(date(x.visit_date||x.created_at))+'</span><small class="activity-log-detail">Entered '+esc(dateTime(x.created_at))+'</small></td><td><div class="person-info activity-member"><b>'+esc(x.customer_name||"Unnamed member")+'</b><small>'+esc(x.customer_email||"")+'</small></div></td><td><span class="member-contact">'+esc(x.customer_phone||"Not provided")+'</span></td><td><span class="activity-log-pill'+(redeem?" redeemed":"")+'">'+action+'</span><small class="activity-log-detail">'+detail+(x.notes?" · "+esc(x.notes):"")+'</small></td><td><span class="staff-name">'+esc(x.staff_name||"Unavailable")+'</span></td></tr>';
     }).join("");
     $("#emptyMembershipActivity").classList.toggle("hidden",rows.length!==0);
     $("#membershipActivityRows").closest("table").classList.toggle("hidden",rows.length===0);
@@ -366,6 +369,47 @@
     if(!confirm("Add one visit for "+m.full_name+"?"))return;
     const {error}=await db.rpc("admin_add_visit",{p_customer_id:id,p_notes:null});if(error)return toast(error.message);
     await loadAdmin();toast(m.full_name+"'s visit was recorded.");
+  }
+  function openMissedVisit(id) {
+    const m=members.find(x=>x.id===id);
+    if(!m)return;
+    if(m.visits>=MAX)return toast("This card already has six visits. Redeem the reward before adding another.");
+    missedVisitMemberId=id;
+    $("#missedVisitMemberInfo").textContent=(m.full_name||"Member")+" · "+(m.phone||"No phone number")+" · Current card "+m.visits+" / "+MAX;
+    $("#missedVisitDate").max=manilaToday();
+    $("#missedVisitDate").value="";
+    $("#missedVisitReason").value="";
+    $("#missedVisitModal").classList.remove("hidden");
+    $("#missedVisitDate").focus();
+  }
+  function closeMissedVisit() {
+    $("#missedVisitModal").classList.add("hidden");
+    missedVisitMemberId=null;
+  }
+  async function saveMissedVisit(event) {
+    event.preventDefault();
+    const m=members.find(x=>x.id===missedVisitMemberId);
+    if(!m)return closeMissedVisit();
+    const visitDate=$("#missedVisitDate").value;
+    const reason=$("#missedVisitReason").value.trim();
+    if(!visitDate)return toast("Choose the actual date the client visited.");
+    if(visitDate>manilaToday())return toast("A visit date cannot be in the future.");
+    if(reason.length<5)return toast("Please enter a short reason for this correction.");
+    const button=$("#saveMissedVisitButton");
+    button.disabled=true;button.textContent="SAVING CORRECTION…";
+    try {
+      const {data,error}=await db.rpc("admin_add_missed_visit",{
+        p_customer_id:m.id,p_visit_date:visitDate,p_reason:reason
+      });
+      if(error)throw error;
+      closeMissedVisit();
+      await loadAdmin();
+      toast(m.full_name+"'s missed visit was added. Card progress: "+Number(data)+" / "+MAX+".");
+    } catch(error) {
+      toast(error.message||"The missed visit could not be recorded.");
+    } finally {
+      if($("#saveMissedVisitButton")){button.disabled=false;button.textContent="ADD MISSED VISIT";}
+    }
   }
   async function redeem(id) {
     const m=members.find(x=>x.id===id);if(!m||m.visits!==MAX)return;
@@ -500,9 +544,11 @@
     $("#memberSearch").addEventListener("input",e=>renderRows(e.target.value));
     $("#activitySearch").addEventListener("input",e=>renderMembershipLog(e.target.value));
     $("#loadMoreActivityButton").addEventListener("click",loadMoreMembershipActivity);
-    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="add")await addVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);});
+    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="add")await addVisit(id);if(a==="missed")openMissedVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);});
+    $("#missedVisitForm").addEventListener("submit",saveMissedVisit);
+    $("#missedVisitModal").addEventListener("click",e=>{if(e.target.closest("[data-close-missed-visit]"))closeMissedVisit();});
     $("#historyModal").addEventListener("click",e=>{if(e.target.closest("[data-close-history]"))$("#historyModal").classList.add("hidden");});
-    document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#historyModal").classList.add("hidden");});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("#historyModal").classList.add("hidden");closeMissedVisit();}});
   }
   async function start() {
     $("#year").textContent=new Date().getFullYear();setPill();connectEvents();setMode("memberLogin");

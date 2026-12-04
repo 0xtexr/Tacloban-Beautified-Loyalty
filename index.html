@@ -139,12 +139,27 @@
       </div>
       <section class="admin-workspace membership-log" aria-labelledby="membershipLogHeading">
         <div class="workspace-heading"><div><span class="mini-kicker">COMPLETE MEMBER HISTORY</span><h2 id="membershipLogHeading">Membership activity log</h2><p class="muted small">Every recorded loyalty visit and reward redemption, with member contact details and the staff account responsible.</p></div><div class="search-box"><span>⌕</span><input id="activitySearch" type="search" placeholder="Search member, phone or staff" aria-label="Search membership activity"></div></div>
-        <div class="member-table-wrap"><table class="member-table activity-log-table"><thead><tr><th>DATE & TIME</th><th>MEMBER</th><th>PHONE NUMBER</th><th>ACTIVITY</th><th>HANDLED BY</th></tr></thead><tbody id="membershipActivityRows"></tbody></table><div id="emptyMembershipActivity" class="empty-state hidden"><span>♡</span><b>No membership activity found</b><p>Check-ins and reward redemptions will be listed here.</p></div></div>
+        <div class="member-table-wrap"><table class="member-table activity-log-table"><thead><tr><th>VISIT DATE / ENTERED</th><th>MEMBER</th><th>PHONE NUMBER</th><th>ACTIVITY</th><th>HANDLED BY</th></tr></thead><tbody id="membershipActivityRows"></tbody></table><div id="emptyMembershipActivity" class="empty-state hidden"><span>♡</span><b>No membership activity found</b><p>Check-ins and reward redemptions will be listed here.</p></div></div>
         <div class="activity-log-footer"><span class="muted small" id="activityLogCount">Showing recent activity</span><button class="small-action" id="loadMoreActivityButton" type="button">Load older activity</button></div>
       </section>
       <div class="admin-footnote"><span>ⓘ</span> Each member can collect up to six visits per card. Redeeming a completed reward starts a new card cycle.</div>
     </section>
 
+    <div class="history-modal hidden" id="missedVisitModal" role="dialog" aria-modal="true" aria-labelledby="missedVisitTitle">
+      <div class="history-backdrop" data-close-missed-visit></div>
+      <div class="history-card missed-visit-card">
+        <button type="button" class="modal-close" data-close-missed-visit aria-label="Close">×</button>
+        <span class="mini-kicker">ADMIN CORRECTION</span>
+        <h2 id="missedVisitTitle">Add a missed visit</h2>
+        <p class="muted small" id="missedVisitMemberInfo">Member details</p>
+        <div class="missed-visit-notice"><b>Record the date the client actually visited.</b><span>The system will separately save today's entry time and your staff account for the audit log.</span></div>
+        <form id="missedVisitForm" class="missed-visit-form">
+          <div class="field"><label for="missedVisitDate">ACTUAL VISIT DATE</label><input id="missedVisitDate" name="visit_date" type="date" required></div>
+          <div class="field"><label for="missedVisitReason">REASON FOR LATE ENTRY</label><textarea id="missedVisitReason" name="reason" rows="3" minlength="5" maxlength="250" placeholder="Example: Client visited, but the team forgot to record the stamp." required></textarea><small class="field-hint">Required for the clinic's correction history.</small></div>
+          <button class="primary-button" id="saveMissedVisitButton" type="submit">ADD MISSED VISIT</button>
+        </form>
+      </div>
+    </div>
     <div class="history-modal hidden" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
       <div class="history-backdrop" data-close-history></div><div class="history-card"><button type="button" class="modal-close" data-close-history aria-label="Close">×</button><span class="mini-kicker">MEMBER RECORD</span><h2 id="historyTitle">Visit history</h2><p class="muted" id="historySubtitle"></p><div id="adminHistoryList" class="activity-list"></div></div>
     </div>
