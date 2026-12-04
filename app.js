@@ -61,7 +61,7 @@
     if(full.length<2) throw new Error("Please enter your full name.");
     if(phone.length<7) throw new Error("Please enter a valid mobile number.");
     if(pass.length<8) throw new Error("Your password must contain at least 8 characters.");
-    const {data:res,error}=await db.auth.signUp({email,password:pass,options:{data:{full_name:full,phone,birthday:bday}}});
+    const {data:res,error}=await db.auth.signUp({email,password:pass,options:{emailRedirectTo:window.location.href,data:{full_name:full,phone,birthday:bday}}});
     if(error) throw error;
     if(res.session && res.user){user={id:res.user.id,email:res.user.email,role:"member"};await loadMember();showDash("member");}
     else message("Your account was created. Please check your email to confirm it, then sign in.","success");
