@@ -255,7 +255,7 @@
   async function loadMember() {
     const [p,c,l,n]=await Promise.all([
       db.from("profiles").select("id,full_name,email,phone,birthday,qr_token,created_at").eq("id",user.id).single(),
-      db.from("loyalty_cards").select("visits,cycle_number,updated_at").eq("customer_id",user.id).single(),
+      db.from("loyalty_cards").select("visits,cycle_number,rewards_available,updated_at").eq("customer_id",user.id).single(),
       db.from("visit_logs").select("id,action,visit_number,notes,staff_name,created_at,visit_date").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(8),
       db.from("member_notifications").select("id,title,message,created_at,read_at").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(8)
     ]);
@@ -263,14 +263,14 @@
     renderMember(p.data,c.data,l.data||[],n.data||[]);
   }
   function activity(log) {
-    const redeem=log.action==="redeem_reward", title=redeem?"Reward redeemed":"Visit "+(log.visit_number||"")+" collected";
+    const redeem=log.action==="redeem_reward", title=redeem?"Reward given":"Visit "+(log.visit_number||"")+" collected";
     const actualDate=log.visit_date||log.created_at;
-    const detail=redeem?"A new six-visit card has started.":"Card visit recorded"+(log.notes?" · "+esc(log.notes):"");
+    const detail=redeem?"The clinic marked one waiting reward as given.":(Number(log.visit_number)===6?"Sixth visit completed; the next card started automatically.":"Card visit recorded")+(log.notes?" · "+esc(log.notes):"");
     const entered=log.created_at?" · Entered "+dateTime(log.created_at):"";
     return '<div class="activity-item"><span class="activity-dot">'+(redeem?"♡":"✦")+'</span><div class="activity-copy"><b>'+title+'</b><small>Visit date: '+date(actualDate)+entered+(log.staff_name?" · By "+esc(log.staff_name):"")+'</small><p>'+detail+'</p></div></div>';
   }
   function renderMember(p,c,logs,notices) {
-    const visits=Math.max(0,Math.min(MAX,Number(c.visits)||0)), pct=Math.round(visits/MAX*100);
+    const visits=Math.max(0,Math.min(MAX,Number(c.visits)||0)), pct=Math.round(visits/MAX*100), rewardsAvailable=Math.max(0,Number(c.rewards_available)||0);
     $("#memberFirstName").textContent=(p.full_name||"there").split(/\s+/)[0]; $("#memberFullName").textContent=p.full_name||"Member";
     $("#memberInitials").textContent=initials(p.full_name); $("#detailName").textContent=p.full_name||"—";
     $("#detailEmail").textContent=p.email||user.email||"—"; $("#detailPhone").textContent=p.phone||"—";
@@ -278,9 +278,11 @@
     $("#cyclePill").textContent="CARD "+String(c.cycle_number||1).padStart(2,"0");
     $("#memberStampGrid").innerHTML=Array.from({length:MAX},(_,i)=>'<div class="member-stamp'+(i<visits?" filled":"")+'"><span class="stamp-inner">'+(i<visits?"✦":(i===5?"♡":i+1))+'</span><span class="stamp-label">'+(i===5?"REWARD":"VISIT "+(i+1))+'</span></div>').join("");
     $("#progressText").textContent=visits+" of "+MAX+" visits collected"; $("#progressPercent").textContent=pct+"%"; $("#progressBar").style.width=pct+"%";
-    const full=visits===MAX; $("#rewardBanner").classList.toggle("ready",full);
-    $("#rewardTitle").textContent=full?"Your reward is ready!":"Your reward is on its way";
-    $("#rewardDescription").textContent=full?"You have completed all six visits. Ask our team to redeem your "+rewardName.toLowerCase()+".":(MAX-visits)+" more "+(MAX-visits===1?"visit":"visits")+" to unlock your "+rewardName.toLowerCase()+".";
+    const rewardReady=rewardsAvailable>0; $("#rewardBanner").classList.toggle("ready",rewardReady);
+    $("#rewardTitle").textContent=rewardReady?(rewardsAvailable===1?"Your reward is ready!":rewardsAvailable+" rewards are ready!"):"Your reward is on its way";
+    $("#rewardDescription").textContent=rewardReady
+      ?"Your next loyalty card has already started at 0 of 6. Please ask our clinic team to give you "+(rewardsAvailable===1?"your waiting reward.":rewardsAvailable+" waiting rewards.")
+      :(MAX-visits)+" more "+(MAX-visits===1?"visit":"visits")+" to unlock your "+rewardName.toLowerCase()+".";
     $("#memberActivity").innerHTML=logs.length?logs.map(activity).join(""):'<p class="muted small">No activity yet. Your first eligible visit will appear here.</p>';
     $("#memberNotifications").innerHTML=notices.length?notices.map(n=>'<div class="activity-item"><span class="activity-dot">♡</span><div class="activity-copy"><b>'+esc(n.title||"Clinic update")+'</b><small>'+date(n.created_at)+(n.read_at?"":" · NEW")+'</small><p>'+esc(n.message||"")+'</p></div></div>').join(""):'<p class="muted small">No notifications yet.</p>';
     $("#markNotificationsRead").disabled=!notices.some(n=>!n.read_at);
@@ -305,7 +307,7 @@
       db.rpc("admin_list_membership_activity",{p_limit:100,p_offset:0})
     ]);
     if(m.error) throw m.error; if(r.error) throw r.error; if(a.error) throw a.error;
-    members=(m.data||[]).map(x=>Object.assign({},x,{visits:Number(x.visits)||0,cycle_number:Number(x.cycle_number)||1}));
+    members=(m.data||[]).map(x=>Object.assign({},x,{visits:Number(x.visits)||0,cycle_number:Number(x.cycle_number)||1,rewards_available:Number(x.rewards_available)||0}));
     report=r.data||{};
     membershipActivity=a.data||[];
     activityOffset=membershipActivity.length;
@@ -330,8 +332,8 @@
     const q=String(term||"").toLowerCase();
     const filtered=members.filter(m=>[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q)));
     $("#adminMemberRows").innerHTML=filtered.map(m=>{
-      const ready=m.visits===MAX, stamps=Array.from({length:MAX},(_,i)=>'<i class="'+(i<m.visits?"on":"")+'"></i>').join("");
-      return '<tr><td><div class="person-cell"><span class="person-avatar">'+esc(initials(m.full_name))+'</span><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+(ready?" ready":"")+'">'+(ready?"REWARD READY":(MAX-m.visits)+" TO GO")+'</span></td><td><div class="action-buttons"><button class="small-action" data-action="add" data-id="'+m.id+'" '+(ready?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(ready?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+'>Redeem</button><button class="small-action" data-action="history" data-id="'+m.id+'">History</button></div></td></tr>';
+      const ready=Number(m.rewards_available)>0, stamps=Array.from({length:MAX},(_,i)=>'<i class="'+(i<m.visits?"on":"")+'"></i>').join("");
+      return '<tr><td><div class="person-cell"><span class="person-avatar">'+esc(initials(m.full_name))+'</span><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+(ready?" ready":"")+'">'+(ready?"REWARD READY":(MAX-m.visits)+" TO GO")+'</span></td><td><div class="action-buttons"><button class="small-action" data-action="add" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+' title="Mark one waiting reward as given">'+(ready?(m.rewards_available>1?"Give reward ("+m.rewards_available+")":"Give reward"):"Give reward")+'</button><button class="small-action" data-action="history" data-id="'+m.id+'">History</button></div></td></tr>';
     }).join("");
     $("#emptyMembers").classList.toggle("hidden",filtered.length!==0);
     $("#adminMemberRows").closest("table").classList.toggle("hidden",filtered.length===0);
@@ -341,8 +343,8 @@
     const rows=membershipActivity.filter(x=>[x.customer_name,x.customer_phone,x.customer_email,x.staff_name,x.action,x.notes].some(v=>String(v||"").toLowerCase().includes(q)));
     $("#membershipActivityRows").innerHTML=rows.map(x=>{
       const redeem=x.action==="redeem_reward";
-      const action=redeem?"Reward redeemed":"Visit checked in";
-      const detail=redeem?"Six-visit card redeemed":("Visit "+Number(x.visit_number||0)+" of "+MAX);
+      const action=redeem?"Reward given":"Visit checked in";
+      const detail=redeem?"Reward given to member":(Number(x.visit_number)===6?"Visit 6 · new card auto-started":("Visit "+Number(x.visit_number||0)+" of "+MAX));
       return '<tr><td><span class="activity-log-date">'+esc(date(x.visit_date||x.created_at))+'</span><small class="activity-log-detail">Entered '+esc(dateTime(x.created_at))+'</small></td><td><div class="person-info activity-member"><b>'+esc(x.customer_name||"Unnamed member")+'</b><small>'+esc(x.customer_email||"")+'</small></div></td><td><span class="member-contact">'+esc(x.customer_phone||"Not provided")+'</span></td><td><span class="activity-log-pill'+(redeem?" redeemed":"")+'">'+action+'</span><small class="activity-log-detail">'+detail+(x.notes?" · "+esc(x.notes):"")+'</small></td><td><span class="staff-name">'+esc(x.staff_name||"Unavailable")+'</span></td></tr>';
     }).join("");
     $("#emptyMembershipActivity").classList.toggle("hidden",rows.length!==0);
@@ -367,8 +369,11 @@
     const m=members.find(x=>x.id===id);if(!m)return;
     if(m.visits>=MAX)return toast("This card already has six visits. Redeem the reward first.");
     if(!confirm("Add one visit for "+m.full_name+"?"))return;
-    const {error}=await db.rpc("admin_add_visit",{p_customer_id:id,p_notes:null});if(error)return toast(error.message);
-    await loadAdmin();toast(m.full_name+"'s visit was recorded.");
+    const {data,error}=await db.rpc("admin_add_visit",{p_customer_id:id,p_notes:null});if(error)return toast(error.message);
+    await loadAdmin();
+    toast(Number(data)===0
+      ?m.full_name+" completed six visits. A new card has automatically started at 0 / 6; the reward is ready to give."
+      :m.full_name+"'s visit was recorded ("+Number(data)+" / "+MAX+").");
   }
   function openMissedVisit(id) {
     const m=members.find(x=>x.id===id);
@@ -404,7 +409,9 @@
       if(error)throw error;
       closeMissedVisit();
       await loadAdmin();
-      toast(m.full_name+"'s missed visit was added. Card progress: "+Number(data)+" / "+MAX+".");
+      toast(Number(data)===0
+        ?m.full_name+"'s sixth visit was added. A new card has automatically started at 0 / 6; the reward is ready to give."
+        :m.full_name+"'s missed visit was added. Card progress: "+Number(data)+" / "+MAX+".");
     } catch(error) {
       toast(error.message||"The missed visit could not be recorded.");
     } finally {
@@ -412,10 +419,11 @@
     }
   }
   async function redeem(id) {
-    const m=members.find(x=>x.id===id);if(!m||m.visits!==MAX)return;
-    if(!confirm("Redeem "+m.full_name+"'s completed card and start a new six-visit card?"))return;
-    const {error}=await db.rpc("admin_redeem_reward",{p_customer_id:id});if(error)return toast(error.message);
-    await loadAdmin();toast("Reward redeemed. A new six-visit card has started.");
+    const m=members.find(x=>x.id===id);if(!m||Number(m.rewards_available)<1)return;
+    if(!confirm("Confirm that one loyalty reward has been given to "+m.full_name+"? Their new six-visit card is already active."))return;
+    const {data,error}=await db.rpc("admin_redeem_reward",{p_customer_id:id});if(error)return toast(error.message);
+    await loadAdmin();
+    toast(Number(data)>0?"Reward marked as given. "+Number(data)+" reward(s) still waiting.":"Reward marked as given. No unclaimed rewards remain.");
   }
   async function history(id) {
     const m=members.find(x=>x.id===id);if(!m)return;
@@ -435,7 +443,7 @@
     b.classList.remove("hidden","success");if(done)b.classList.add("success");
     let html='<div class="scan-result-top"><span class="scan-result-avatar">'+esc(initials(m.full_name))+'</span><div class="scan-result-person"><span class="mini-kicker">'+(done?"CHECK-IN COMPLETE":"MEMBER FOUND")+'</span><h3>'+esc(m.full_name)+'</h3><p>'+esc(m.phone||m.email||"Registered member")+'</p></div><span class="scan-checkmark">'+(done||already?"✓":"♡")+'</span></div>';
     html+='<div class="scan-progress-row"><span>Current card progress</span><b>'+visits+' / '+MAX+' visits</b></div><div class="scan-mini-stamps">'+Array.from({length:MAX},(_,i)=>'<i class="'+(i<visits?"on":"")+'">'+(i<visits?"✓":i+1)+'</i>').join("")+'</div>';
-    if(done)html+='<p class="scan-status-success">Visit successfully recorded. The member card has been updated.</p>';
+    if(done)html+='<p class="scan-status-success">'+(visits===0?"Sixth visit recorded! A new six-visit card has automatically started at 0 / 6. The member still has a reward waiting.":"Visit successfully recorded. The member card has been updated.")+'</p>';
     else if(already)html+='<p class="scan-status-warning">A visit has already been recorded for this member today. No extra stamp was added.</p>';
     else if(full)html+='<p class="scan-status-warning">This card already has six visits. Redeem the reward before starting a new card.</p>';
     else html+='<button class="checkin-confirm-button" type="button" data-scan-checkin>✓ Confirm today’s visit (+1 stamp)</button>';
@@ -455,7 +463,8 @@
     const btn=$("[data-scan-checkin]");if(btn){btn.disabled=true;btn.textContent="RECORDING VISIT…";}
     const {data,error}=await db.rpc("admin_add_visit_by_qr",{p_qr_token:scanned.qr_token});
     if(error){if(btn){btn.disabled=false;btn.textContent="✓ Confirm today’s visit (+1 stamp)";}return scanMessage(error.message);}
-    const updated=Object.assign({},scanned,{visits:Number(data),visited_today:true});await loadAdmin();showScanned(updated,true);toast(updated.full_name+"'s visit has been checked in.");
+    const updated=Object.assign({},scanned,{visits:Number(data),visited_today:true});await loadAdmin();showScanned(updated,true);
+    toast(Number(data)===0?updated.full_name+" completed six visits. A new card started automatically; reward ready.":updated.full_name+"'s visit has been checked in.");
   }
   async function stopScanner() {
     $("#scannerFrame").classList.add("hidden");$("#stopScannerButton").classList.add("hidden");$("#startScannerButton").classList.remove("hidden");

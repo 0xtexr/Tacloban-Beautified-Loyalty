@@ -1222,3 +1222,154 @@ begin
 end $$;
 revoke all on function public.admin_dashboard_report() from public,anon;
 grant execute on function public.admin_dashboard_report() to authenticated;
+
+
+-- AUTOMATIC SIX-VISIT CYCLE RESET + REWARD BALANCE
+-- The sixth visit starts a fresh card automatically; rewards remain pending until staff gives them.
+alter table public.loyalty_cards
+  add column if not exists rewards_available integer not null default 0
+  check (rewards_available >= 0);
+update public.loyalty_cards
+set rewards_available=rewards_available+1,visits=0,cycle_number=cycle_number+1,updated_at=now()
+where visits=6;
+
+create or replace function public.admin_add_visit(p_customer_id uuid,p_notes text default null)
+returns smallint language plpgsql security definer
+set search_path=public,pg_temp set row_security=off as $$
+declare current_visits smallint; next_visits smallint; staff_label text; today_manila date := (now() at time zone 'Asia/Manila')::date;
+begin
+ if auth.uid() is null or not public.is_admin() then raise exception 'Admin access required'; end if;
+ if exists(select 1 from public.admins where user_id=p_customer_id) then raise exception 'Staff accounts are not customer loyalty members.'; end if;
+ select display_name into staff_label from public.admins where user_id=auth.uid();
+ select visits into current_visits from public.loyalty_cards where customer_id=p_customer_id for update;
+ if not found then raise exception 'Loyalty card not found'; end if;
+ if current_visits>=6 then raise exception 'This loyalty card already has six visits.'; end if;
+ if exists(select 1 from public.visit_logs where customer_id=p_customer_id and action='add_visit' and visit_date=today_manila) then raise exception 'A visit has already been recorded for this member today.'; end if;
+ next_visits:=current_visits+1;
+ if next_visits=6 then
+   update public.loyalty_cards set visits=0,cycle_number=cycle_number+1,rewards_available=rewards_available+1,updated_at=now() where customer_id=p_customer_id;
+ else
+   update public.loyalty_cards set visits=next_visits,updated_at=now() where customer_id=p_customer_id;
+ end if;
+ insert into public.visit_logs(customer_id,admin_id,action,visit_number,notes,staff_name,visit_date)
+ values(p_customer_id,auth.uid(),'add_visit',next_visits,
+   case when next_visits=6 then 'Sixth visit completed; new six-visit card started automatically. '||coalesce(nullif(trim(p_notes),''),'')
+     else nullif(trim(coalesce(p_notes,'')),'') end,
+   coalesce(staff_label,'Clinic staff'),today_manila);
+ insert into public.member_notifications(customer_id,title,message)
+ values(p_customer_id,case when next_visits=6 then 'Your six-visit reward is ready!' else 'Your visit has been recorded' end,
+   case when next_visits=6 then 'Congratulations! You completed six visits. Your next loyalty card has automatically started at 0 of 6. Your reward is waiting for you at the clinic.'
+     else format('One loyalty stamp has been added. You now have %s of 6 visits on your card.',next_visits) end);
+ return case when next_visits=6 then 0 else next_visits end;
+end $$;
+
+create or replace function public.admin_add_visit_by_qr(p_qr_token uuid)
+returns smallint language plpgsql security definer
+set search_path=public,pg_temp set row_security=off as $$
+declare matched_customer_id uuid; current_visits smallint; next_visits smallint; staff_label text; today_manila date := (now() at time zone 'Asia/Manila')::date;
+begin
+ if auth.uid() is null or not public.is_admin() then raise exception 'Admin access required'; end if;
+ select display_name into staff_label from public.admins where user_id=auth.uid();
+ select p.id into matched_customer_id from public.profiles p where p.qr_token=p_qr_token and not exists(select 1 from public.admins a where a.user_id=p.id);
+ if not found then raise exception 'No loyalty member was found for this QR code.'; end if;
+ select visits into current_visits from public.loyalty_cards where customer_id=matched_customer_id for update;
+ if not found then raise exception 'Loyalty card not found'; end if;
+ if current_visits>=6 then raise exception 'This loyalty card already has six visits.'; end if;
+ if exists(select 1 from public.visit_logs where customer_id=matched_customer_id and action='add_visit' and visit_date=today_manila) then raise exception 'A visit has already been recorded for this member today.'; end if;
+ next_visits:=current_visits+1;
+ if next_visits=6 then
+   update public.loyalty_cards set visits=0,cycle_number=cycle_number+1,rewards_available=rewards_available+1,updated_at=now() where customer_id=matched_customer_id;
+ else
+   update public.loyalty_cards set visits=next_visits,updated_at=now() where customer_id=matched_customer_id;
+ end if;
+ insert into public.visit_logs(customer_id,admin_id,action,visit_number,notes,staff_name,visit_date)
+ values(matched_customer_id,auth.uid(),'add_visit',next_visits,
+   case when next_visits=6 then 'QR check-in; sixth visit completed; new card automatically started.' else 'QR check-in' end,
+   coalesce(staff_label,'Clinic staff'),today_manila);
+ insert into public.member_notifications(customer_id,title,message)
+ values(matched_customer_id,case when next_visits=6 then 'Your six-visit reward is ready!' else 'Your visit has been recorded' end,
+   case when next_visits=6 then 'Congratulations! You completed six visits. Your next loyalty card has automatically started at 0 of 6. Your reward is waiting for you at the clinic.'
+     else format('One loyalty stamp has been added. You now have %s of 6 visits on your card.',next_visits) end);
+ return case when next_visits=6 then 0 else next_visits end;
+end $$;
+
+create or replace function public.admin_add_missed_visit(p_customer_id uuid,p_visit_date date,p_reason text)
+returns smallint language plpgsql security definer
+set search_path=public,pg_temp set row_security=off as $$
+declare current_visits smallint; next_visits smallint; staff_label text; member_created_date date;
+ last_cycle_end_date date; today_manila date := (now() at time zone 'Asia/Manila')::date; clean_reason text := trim(coalesce(p_reason,''));
+begin
+ if auth.uid() is null or not public.is_admin() then raise exception 'Admin access required'; end if;
+ if exists(select 1 from public.admins where user_id=p_customer_id) then raise exception 'Staff accounts are not customer loyalty members.'; end if;
+ if p_visit_date is null then raise exception 'Please choose the actual date the member visited.'; end if;
+ if p_visit_date>today_manila then raise exception 'A missed visit date cannot be in the future.'; end if;
+ if length(clean_reason)<5 then raise exception 'Please enter a short reason for adding this missed visit.'; end if;
+ if length(clean_reason)>250 then raise exception 'Please keep the reason within 250 characters.'; end if;
+ select (p.created_at at time zone 'Asia/Manila')::date into member_created_date from public.profiles p where p.id=p_customer_id;
+ if not found then raise exception 'Member account not found'; end if;
+ if p_visit_date<member_created_date then raise exception 'The visit date cannot be earlier than the member registration date.'; end if;
+ select greatest(
+  coalesce((select max(vl.visit_date) from public.visit_logs vl where vl.customer_id=p_customer_id and vl.action='redeem_reward'),'-infinity'::date),
+  coalesce((select max(vl.visit_date) from public.visit_logs vl where vl.customer_id=p_customer_id and vl.action='add_visit' and vl.visit_number=6),'-infinity'::date)
+ ) into last_cycle_end_date;
+ if last_cycle_end_date is not null and last_cycle_end_date<>'-infinity'::date and p_visit_date<=last_cycle_end_date then raise exception 'That date belongs to a previous card cycle. Choose a date after the last completed six-visit cycle.'; end if;
+ select visits into current_visits from public.loyalty_cards where customer_id=p_customer_id for update;
+ if not found then raise exception 'Loyalty card not found'; end if;
+ if current_visits>=6 then raise exception 'This card already has six visits.'; end if;
+ if exists(select 1 from public.visit_logs where customer_id=p_customer_id and action='add_visit' and visit_date=p_visit_date) then raise exception 'A visit is already recorded for this member on that date.'; end if;
+ select display_name into staff_label from public.admins where user_id=auth.uid();
+ next_visits:=current_visits+1;
+ if next_visits=6 then
+   update public.loyalty_cards set visits=0,cycle_number=cycle_number+1,rewards_available=rewards_available+1,updated_at=now() where customer_id=p_customer_id;
+ else
+   update public.loyalty_cards set visits=next_visits,updated_at=now() where customer_id=p_customer_id;
+ end if;
+ insert into public.visit_logs(customer_id,admin_id,action,visit_number,notes,staff_name,visit_date)
+ values(p_customer_id,auth.uid(),'add_visit',next_visits,
+   'MISSED VISIT CORRECTION: '||clean_reason||case when next_visits=6 then ' Sixth visit completed; new card automatically started.' else '' end,
+   coalesce(staff_label,'Clinic staff'),p_visit_date);
+ insert into public.member_notifications(customer_id,title,message)
+ values(p_customer_id,case when next_visits=6 then 'Your six-visit reward is ready!' else 'A missed visit has been added' end,
+   case when next_visits=6 then format('The clinic recorded your sixth visit for %s. Your next card has automatically started at 0 of 6. Your reward is waiting for you.',to_char(p_visit_date,'Mon DD, YYYY'))
+     else format('The clinic recorded your missed visit for %s. You now have %s of 6 visits on your card.',to_char(p_visit_date,'Mon DD, YYYY'),next_visits) end);
+ return case when next_visits=6 then 0 else next_visits end;
+end $$;
+
+create or replace function public.admin_redeem_reward(p_customer_id uuid)
+returns integer language plpgsql security definer
+set search_path=public,pg_temp set row_security=off as $$
+declare pending integer; staff_label text; today_manila date := (now() at time zone 'Asia/Manila')::date;
+begin
+ if auth.uid() is null or not public.is_admin() then raise exception 'Admin access required'; end if;
+ if exists(select 1 from public.admins where user_id=p_customer_id) then raise exception 'Staff accounts are not customer loyalty members.'; end if;
+ select display_name into staff_label from public.admins where user_id=auth.uid();
+ select rewards_available into pending from public.loyalty_cards where customer_id=p_customer_id for update;
+ if not found then raise exception 'Loyalty card not found'; end if;
+ if pending<1 then raise exception 'There is no unclaimed reward waiting for this member.'; end if;
+ update public.loyalty_cards set rewards_available=rewards_available-1,updated_at=now() where customer_id=p_customer_id;
+ insert into public.visit_logs(customer_id,admin_id,action,visit_number,notes,staff_name,visit_date)
+ values(p_customer_id,auth.uid(),'redeem_reward',6,'Reward given to member; new card was already started automatically.',coalesce(staff_label,'Clinic staff'),today_manila);
+ insert into public.member_notifications(customer_id,title,message)
+ values(p_customer_id,'Your beauty reward has been given','Enjoy your Tacloban Beautified reward! Your new loyalty card is already underway.');
+ return pending-1;
+end $$;
+
+drop function if exists public.admin_list_members_v2();
+create function public.admin_list_members_v2()
+returns table (
+ id uuid,full_name text,email text,phone text,birthday date,address text,qr_token uuid,created_at timestamptz,
+ visits smallint,cycle_number integer,rewards_available integer,updated_at timestamptz
+)
+language plpgsql stable security definer
+set search_path=public,pg_temp set row_security=off as $$
+begin
+ if auth.uid() is null or not public.is_admin() then raise exception 'Admin access required'; end if;
+ return query
+ select p.id,p.full_name,p.email,p.phone,p.birthday,p.address,p.qr_token,p.created_at,
+  coalesce(c.visits,0)::smallint,coalesce(c.cycle_number,1)::integer,coalesce(c.rewards_available,0)::integer,c.updated_at
+ from public.profiles p left join public.loyalty_cards c on c.customer_id=p.id
+ where not exists(select 1 from public.admins a where a.user_id=p.id)
+ order by p.created_at desc;
+end $$;
+revoke all on function public.admin_list_members_v2() from public,anon;
+grant execute on function public.admin_list_members_v2() to authenticated;
