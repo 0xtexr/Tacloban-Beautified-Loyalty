@@ -117,3 +117,31 @@ where user_id = (
 - The website is published with the database settings intentionally blank until the owner inserts the real Project URL and publishable key.
 - Notifications in this build are in-app notices, not SMS, email or push notifications.
 - Do not put Supabase secret/service-role keys in GitHub, HTML, JavaScript or any publicly served file.
+
+
+## 8. Production email delivery (required before public customer signups)
+
+The Supabase built-in email sender is for testing only. It is limited to **2 emails per hour across the entire project**, and it may only deliver to pre-authorized project team addresses. This is why normal customer signups can show `email rate limit exceeded`.
+
+For public use, connect a custom SMTP provider. Recommended path:
+
+1. Create a Resend account at https://resend.com/.
+2. Add and verify a domain you own in Resend. A free Gmail address alone is not a sending domain; you need a domain that you can edit DNS records for.
+3. In Resend, create an SMTP/API credential. Keep it private.
+4. In Supabase, open **Authentication → SMTP Settings** (or use the Resend partner integration, if offered in your project dashboard).
+5. Enter the SMTP host, port, username, password/API credential, sender email and sender name given by Resend. Do not put the SMTP password/API key in GitHub or in `config.js`.
+6. In Supabase **Authentication → Rate Limits**, review the email limit after custom SMTP is enabled. Start conservatively and raise it only as your actual clinic volume requires.
+7. Test one signup and one password-reset email before inviting customers.
+
+Supabase's custom SMTP instructions: https://supabase.com/docs/guides/auth/auth-smtp
+
+Resend's SMTP credentials guide: https://resend.com/changelog/smtp-service
+
+The website now prevents rapid repeated email requests in the same browser, gives a clearer message when the project-wide quota is exceeded, requires at least 12 characters for new customer passwords, and provides a **Resend confirmation email** action after signup. These improvements do not increase Supabase's project-wide email quota; custom SMTP is still required for real customer use.
+
+## 9. Current test and launch notes
+
+- The owner account already exists and is authorized in `public.admins`; do not register a second owner account.
+- If a user has already submitted signup, try Member/Admin login or the password recovery link before creating another account.
+- Use the newest confirmation or recovery email only. Links are single-use and expire.
+- Keep email confirmations enabled. Do not disable confirmation simply to bypass the built-in sender limit.
