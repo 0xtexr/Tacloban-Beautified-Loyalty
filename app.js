@@ -34,7 +34,9 @@
       : '<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required maxlength="254"></div>'+
         '<div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>'+
         '<div class="form-meta">'+(admin?"For authorized clinic staff only.":"Welcome back to your beauty club.")+'</div>';
-    $("#authForm").innerHTML=fields+'<button class="primary-button" type="submit" '+(ready?"":"disabled")+'>'+submit+'</button>';
+    $("#authForm").innerHTML=fields+'<button class="primary-button" type="submit" '+(ready?"":"disabled")+'>'+submit+'</button>'+(reg?'':'<button class="forgot-password" id="forgotPasswordButton" type="button">Forgot password?</button>');
+    $(".auth-tabs").classList.remove("hidden");
+    addPasswordVisibilityControls($("#authForm"));
     message("");
   }
   function setPill() {
@@ -54,6 +56,69 @@
     $("#adminDashboard").classList.toggle("hidden",role!=="admin");
     $("#logoutButton").classList.remove("hidden"); window.scrollTo({top:0,behavior:"smooth"});
   }
+  function addPasswordVisibilityControls(scope) {
+    if (!scope) return;
+    scope.querySelectorAll('input[type="password"]').forEach(input => {
+      if (input.parentElement && input.parentElement.classList.contains("password-wrap")) return;
+      const wrap = document.createElement("div");
+      wrap.className = "password-wrap";
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "password-visibility";
+      toggle.setAttribute("data-password-toggle", "true");
+      toggle.setAttribute("aria-label", "Show password");
+      toggle.setAttribute("aria-pressed", "false");
+      toggle.textContent = "Show";
+      wrap.appendChild(toggle);
+    });
+  }
+
+  async function sendPasswordReset() {
+    if (!ready) throw new Error("The clinic database is not connected.");
+    const email = String($("#authForm #email")?.value || "").trim().toLowerCase();
+    if (!email) {
+      message("Enter your account email address first, then choose Forgot password.", "error");
+      $("#authForm #email")?.focus();
+      return;
+    }
+    const redirectTo = window.BEAUTIFIED_SITE_URL || "https://0xtexr.github.io/Tacloban-Beautified-Loyalty/";
+    const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) throw error;
+    message("If an account exists for that email, a password-reset link has been sent. Check your Inbox and Spam folder.", "success");
+  }
+
+  function showPasswordRecoveryForm() {
+    mode = "passwordReset";
+    $(".auth-tabs").classList.add("hidden");
+    $("#formKicker").textContent = "SECURE ACCOUNT RECOVERY";
+    $("#formTitle").innerHTML = "Choose a new<br>password.";
+    $("#formSubtitle").textContent = "Create a new password for your Tacloban Beautified account.";
+    $("#setupNotice").classList.add("hidden");
+    $("#authForm").innerHTML =
+      '<div class="field"><label for="newPassword">NEW PASSWORD</label><input id="newPassword" name="new_password" type="password" autocomplete="new-password" placeholder="Use at least 12 characters" required minlength="12"></div>' +
+      '<div class="field"><label for="confirmPassword">CONFIRM NEW PASSWORD</label><input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" placeholder="Enter it again" required minlength="12"></div>' +
+      '<p class="form-meta">Use a unique password that you do not use for Facebook, email, or other accounts.</p>' +
+      '<button class="primary-button" type="submit">SAVE NEW PASSWORD</button>';
+    addPasswordVisibilityControls($("#authForm"));
+    message("Your recovery link is ready. Set your new password below.", "success");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function saveRecoveredPassword(data) {
+    const password = String(data.get("new_password") || "");
+    const confirmPassword = String(data.get("confirm_password") || "");
+    if (password.length < 12) throw new Error("Use at least 12 characters for your new password.");
+    if (password !== confirmPassword) throw new Error("The two passwords do not match.");
+    const { error } = await db.auth.updateUser({ password });
+    if (error) throw error;
+    await db.auth.signOut();
+    mode = "adminLogin";
+    showAuth();
+    message("Your password has been changed. Sign in using your new password.", "success");
+  }
+
   async function register(data) {
     if(!ready) throw new Error("The clinic database has not been connected yet.");
     const full=String(data.get("full_name")||"").trim(), phone=String(data.get("phone")||"").trim();
@@ -228,12 +293,48 @@
   }
   function connectEvents() {
     document.querySelectorAll(".auth-tab").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
+    $("#authForm").addEventListener("click", async e => {
+      const toggle = e.target.closest("[data-password-toggle]");
+      if (toggle) {
+        const input = toggle.parentElement.querySelector("input");
+        if (!input) return;
+        const showing = input.type === "password";
+        input.type = showing ? "text" : "password";
+        toggle.textContent = showing ? "Hide" : "Show";
+        toggle.setAttribute("aria-label", showing ? "Hide password" : "Show password");
+        toggle.setAttribute("aria-pressed", String(showing));
+        return;
+      }
+      if (e.target.closest("#forgotPasswordButton")) {
+        const button = $("#forgotPasswordButton");
+        button.disabled = true;
+        button.textContent = "SENDING RESET LINK…";
+        try { await sendPasswordReset(); }
+        catch (err) { console.error(err); message(err.message || "Could not send the reset email.", "error"); }
+        finally {
+          if ($("#forgotPasswordButton")) {
+            $("#forgotPasswordButton").disabled = false;
+            $("#forgotPasswordButton").textContent = "Forgot password?";
+          }
+        }
+      }
+    });
     $("#authForm").addEventListener("submit",async e=>{
       e.preventDefault();const form=e.currentTarget,btn=form.querySelector("button[type=submit]"),data=new FormData(form);
       btn.disabled=true;btn.textContent="PLEASE WAIT…";message("");
-      try{if(mode==="register")await register(data);else await login(data);}
+      try{
+        if(mode==="register") await register(data);
+        else if(mode==="passwordReset") await saveRecoveredPassword(data);
+        else await login(data);
+      }
       catch(err){console.error(err);message(err.message||"Something went wrong. Please try again.","error");}
-      finally{const b=$("#authForm button[type=submit]");if(b){b.disabled=!ready;b.textContent=mode==="register"?"CREATE MY LOYALTY ACCOUNT":mode==="adminLogin"?"SIGN IN AS ADMIN":"SIGN IN TO MY ACCOUNT";}}
+      finally{
+        const b=$("#authForm button[type=submit]");
+        if(b){
+          b.disabled=!ready;
+          b.textContent=mode==="register"?"CREATE MY LOYALTY ACCOUNT":mode==="passwordReset"?"SAVE NEW PASSWORD":mode==="adminLogin"?"SIGN IN AS ADMIN":"SIGN IN TO MY ACCOUNT";
+        }
+      }
     });
     $("#logoutButton").addEventListener("click",logout);$("#saveQrButton").addEventListener("click",saveQr);
     $("#markNotificationsRead").addEventListener("click",markRead);
@@ -248,7 +349,16 @@
   async function start() {
     $("#year").textContent=new Date().getFullYear();setPill();connectEvents();setMode("memberLogin");
     if(!ready)return;
-    const {data}=await db.auth.getSession();if(!data.session)return;
+    db.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") showPasswordRecoveryForm();
+    });
+    const {data}=await db.auth.getSession();
+    const urlHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    if (urlHash.get("type") === "recovery" && data.session) {
+      showPasswordRecoveryForm();
+      return;
+    }
+    if(!data.session)return;
     const sessionUser=data.session.user,{data:isAdmin,error}=await db.rpc("is_admin");if(error)return;
     user={id:sessionUser.id,email:sessionUser.email,role:isAdmin===true?"admin":"member"};
     try{if(user.role==="admin")await loadAdmin();else await loadMember();showDash(user.role);}
