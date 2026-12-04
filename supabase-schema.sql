@@ -1373,3 +1373,56 @@ begin
 end $$;
 revoke all on function public.admin_list_members_v2() from public,anon;
 grant execute on function public.admin_list_members_v2() to authenticated;
+
+
+-- PRIVATE MEMBER PROFILE PHOTOS: only authenticated clinic admins can upload/read/replace photos.
+alter table public.profiles add column if not exists photo_path text;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('member-profile-photos','member-profile-photos',false,5242880,array['image/webp']::text[])
+on conflict(id) do update set public=false,file_size_limit=5242880,allowed_mime_types=array['image/webp']::text[];
+
+drop policy if exists "Admins can view member profile photos" on storage.objects;
+create policy "Admins can view member profile photos" on storage.objects for select to authenticated
+using(bucket_id='member-profile-photos' and public.is_admin());
+drop policy if exists "Admins can upload member profile photos" on storage.objects;
+create policy "Admins can upload member profile photos" on storage.objects for insert to authenticated
+with check(bucket_id='member-profile-photos' and public.is_admin() and name ~ '^[0-9a-fA-F-]{36}/profile[.]webp$');
+drop policy if exists "Admins can replace member profile photos" on storage.objects;
+create policy "Admins can replace member profile photos" on storage.objects for update to authenticated
+using(bucket_id='member-profile-photos' and public.is_admin())
+with check(bucket_id='member-profile-photos' and public.is_admin() and name ~ '^[0-9a-fA-F-]{36}/profile[.]webp$');
+drop policy if exists "Admins can remove member profile photos" on storage.objects;
+create policy "Admins can remove member profile photos" on storage.objects for delete to authenticated
+using(bucket_id='member-profile-photos' and public.is_admin());
+
+create or replace function public.admin_set_member_photo(p_customer_id uuid,p_photo_path text)
+returns void language plpgsql security definer set search_path=public,pg_temp set row_security=off as $$
+begin
+ if auth.uid() is null or not public.is_admin() then raise exception 'Admin access required'; end if;
+ if p_photo_path is not null and p_photo_path <> p_customer_id::text || '/profile.webp' then raise exception 'Invalid member photo path.'; end if;
+ update public.profiles set photo_path=p_photo_path where id=p_customer_id
+   and not exists(select 1 from public.admins a where a.user_id=p_customer_id);
+ if not found then raise exception 'Loyalty member not found.'; end if;
+end $$;
+revoke all on function public.admin_set_member_photo(uuid,text) from public,anon;
+grant execute on function public.admin_set_member_photo(uuid,text) to authenticated;
+
+drop function if exists public.admin_list_members_v2();
+create function public.admin_list_members_v2()
+returns table (
+ id uuid,full_name text,email text,phone text,birthday date,address text,qr_token uuid,created_at timestamptz,
+ visits smallint,cycle_number integer,rewards_available integer,updated_at timestamptz,photo_path text
+)
+language plpgsql stable security definer set search_path=public,pg_temp set row_security=off as $$
+begin
+ if auth.uid() is null or not public.is_admin() then raise exception 'Admin access required'; end if;
+ return query
+ select p.id,p.full_name,p.email,p.phone,p.birthday,p.address,p.qr_token,p.created_at,
+  coalesce(c.visits,0)::smallint,coalesce(c.cycle_number,1)::integer,coalesce(c.rewards_available,0)::integer,c.updated_at,p.photo_path
+ from public.profiles p left join public.loyalty_cards c on c.customer_id=p.id
+ where not exists(select 1 from public.admins a where a.user_id=p.id)
+ order by p.created_at desc;
+end $$;
+revoke all on function public.admin_list_members_v2() from public,anon;
+grant execute on function public.admin_list_members_v2() to authenticated;
+comment on column public.profiles.photo_path is 'Private Storage object path of member profile photo. Accessible to authenticated clinic admins only.';

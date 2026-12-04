@@ -7,7 +7,7 @@
   const ready = !!(window.BEAUTIFIED_SUPABASE_URL && window.BEAUTIFIED_SUPABASE_ANON_KEY &&
     window.supabase && typeof window.supabase.createClient === "function");
   const db = ready ? window.supabase.createClient(window.BEAUTIFIED_SUPABASE_URL, window.BEAUTIFIED_SUPABASE_ANON_KEY) : null;
-  let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, missedVisitMemberId = null, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
+  let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, missedVisitMemberId = null, selectedPhotoMemberId = null, profilePhotoUrls = {}, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
 
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const initials = (n) => String(n || "TB").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase() || "TB";
@@ -308,6 +308,17 @@
     ]);
     if(m.error) throw m.error; if(r.error) throw r.error; if(a.error) throw a.error;
     members=(m.data||[]).map(x=>Object.assign({},x,{visits:Number(x.visits)||0,cycle_number:Number(x.cycle_number)||1,rewards_available:Number(x.rewards_available)||0}));
+    profilePhotoUrls={};
+    const photoPaths=members.filter(x=>x.photo_path).map(x=>x.photo_path);
+    if(photoPaths.length){
+      const {data:photoLinks,error:photoError}=await db.storage.from("member-profile-photos").createSignedUrls(photoPaths,3600);
+      if(photoError)console.warn("Member profile photos could not be loaded:",photoError.message);
+      else{
+        const linksByPath={};
+        (photoLinks||[]).forEach(item=>{if(item.path&&item.signedUrl)linksByPath[item.path]=item.signedUrl;});
+        members.forEach(member=>{if(member.photo_path&&linksByPath[member.photo_path])profilePhotoUrls[member.id]=linksByPath[member.photo_path];});
+      }
+    }
     report=r.data||{};
     membershipActivity=a.data||[];
     activityOffset=membershipActivity.length;
@@ -333,7 +344,8 @@
     const filtered=members.filter(m=>[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q)));
     $("#adminMemberRows").innerHTML=filtered.map(m=>{
       const ready=Number(m.rewards_available)>0, stamps=Array.from({length:MAX},(_,i)=>'<i class="'+(i<m.visits?"on":"")+'"></i>').join("");
-      return '<tr><td><div class="person-cell"><span class="person-avatar">'+esc(initials(m.full_name))+'</span><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+(ready?" ready":"")+'">'+(ready?"REWARD READY":(MAX-m.visits)+" TO GO")+'</span></td><td><div class="action-buttons"><button class="small-action" data-action="add" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+' title="Mark one waiting reward as given">'+(ready?(m.rewards_available>1?"Give reward ("+m.rewards_available+")":"Give reward"):"Give reward")+'</button><button class="small-action" data-action="history" data-id="'+m.id+'">History</button></div></td></tr>';
+      const photo=profilePhotoUrls[m.id];
+      return '<tr><td><div class="person-cell"><button class="person-avatar profile-photo-button" type="button" data-action="photo" data-id="'+m.id+'" aria-label="'+(photo?"Change":"Add")+' profile photo for '+esc(m.full_name||"member")+'" title="'+(photo?"Change member photo":"Add member photo")+'">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'<span class="profile-photo-initials">'+esc(initials(m.full_name))+'</span>')+'<span class="profile-photo-camera" aria-hidden="true">＋</span></button><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+(ready?" ready":"")+'">'+(ready?"REWARD READY":(MAX-m.visits)+" TO GO")+'</span></td><td><div class="action-buttons"><button class="small-action" data-action="add" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+' title="Mark one waiting reward as given">'+(ready?(m.rewards_available>1?"Give reward ("+m.rewards_available+")":"Give reward"):"Give reward")+'</button><button class="small-action" data-action="history" data-id="'+m.id+'">History</button></div></td></tr>';
     }).join("");
     $("#emptyMembers").classList.toggle("hidden",filtered.length!==0);
     $("#adminMemberRows").closest("table").classList.toggle("hidden",filtered.length===0);
@@ -374,6 +386,67 @@
     toast(Number(data)===0
       ?m.full_name+" completed six visits. A new card has automatically started at 0 / 6; the reward is ready to give."
       :m.full_name+"'s visit was recorded ("+Number(data)+" / "+MAX+").");
+  }
+  function chooseMemberPhoto(id) {
+    const member=members.find(x=>x.id===id);
+    if(!member)return;
+    selectedPhotoMemberId=id;
+    $("#memberProfilePhotoInput").value="";
+    $("#memberProfilePhotoInput").click();
+  }
+  async function cropProfilePhoto(file) {
+    if(!file||!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Choose a JPG, PNG or WebP image.");
+    if(file.size>5*1024*1024)throw new Error("Please choose an image smaller than 5 MB.");
+    const objectUrl=URL.createObjectURL(file);
+    try{
+      const image=new Image();
+      await new Promise((resolve,reject)=>{
+        image.onload=resolve;
+        image.onerror=()=>reject(new Error("That image could not be opened. Please choose another photo."));
+        image.src=objectUrl;
+      });
+      if(!image.naturalWidth||!image.naturalHeight)throw new Error("That image appears to be empty.");
+      const side=Math.min(image.naturalWidth,image.naturalHeight);
+      const sx=(image.naturalWidth-side)/2, sy=(image.naturalHeight-side)/2;
+      const canvas=document.createElement("canvas");
+      canvas.width=512;canvas.height=512;
+      const context=canvas.getContext("2d");
+      if(!context)throw new Error("Your browser could not prepare this photo. Please try another browser.");
+      context.drawImage(image,sx,sy,side,side,0,0,512,512);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",0.88));
+      if(!blob)throw new Error("The photo could not be processed. Please try another image.");
+      return blob;
+    }finally{URL.revokeObjectURL(objectUrl);}
+  }
+  async function uploadMemberPhoto(event) {
+    const file=event.target.files&&event.target.files[0];
+    const memberId=selectedPhotoMemberId;
+    selectedPhotoMemberId=null;
+    if(!file||!memberId)return;
+    const member=members.find(x=>x.id===memberId);
+    if(!member)return;
+    const button=$('#adminMemberRows [data-action="photo"][data-id="'+memberId+'"]');
+    if(button){button.disabled=true;button.classList.add("uploading");}
+    try{
+      const imageBlob=await cropProfilePhoto(file);
+      const path=memberId+"/profile.webp";
+      const {error:uploadError}=await db.storage.from("member-profile-photos").upload(path,imageBlob,{
+        cacheControl:"3600",contentType:"image/webp",upsert:true
+      });
+      if(uploadError)throw uploadError;
+      const {error:saveError}=await db.rpc("admin_set_member_photo",{
+        p_customer_id:memberId,p_photo_path:path
+      });
+      if(saveError)throw saveError;
+      await loadAdmin();
+      toast("Profile photo saved for "+member.full_name+".");
+    }catch(error){
+      console.error("Member photo upload failed:",error);
+      toast(error.message||"The profile photo could not be saved.");
+    }finally{
+      const input=$("#memberProfilePhotoInput");
+      if(input)input.value="";
+    }
   }
   function openMissedVisit(id) {
     const m=members.find(x=>x.id===id);
@@ -553,7 +626,8 @@
     $("#memberSearch").addEventListener("input",e=>renderRows(e.target.value));
     $("#activitySearch").addEventListener("input",e=>renderMembershipLog(e.target.value));
     $("#loadMoreActivityButton").addEventListener("click",loadMoreMembershipActivity);
-    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="add")await addVisit(id);if(a==="missed")openMissedVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);});
+    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="photo")chooseMemberPhoto(id);if(a==="add")await addVisit(id);if(a==="missed")openMissedVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);});
+    $("#memberProfilePhotoInput").addEventListener("change",uploadMemberPhoto);
     $("#missedVisitForm").addEventListener("submit",saveMissedVisit);
     $("#missedVisitModal").addEventListener("click",e=>{if(e.target.closest("[data-close-missed-visit]"))closeMissedVisit();});
     $("#historyModal").addEventListener("click",e=>{if(e.target.closest("[data-close-history]"))$("#historyModal").classList.add("hidden");});
