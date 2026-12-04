@@ -19,3 +19,253 @@
 .forgot-password{justify-self:end;border:0;background:none;color:var(--rose-dark);padding:2px 0;font-size:10px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .forgot-password:hover{color:#7d4c55}
 .auth-tabs.hidden{display:none!important}
+
+
+/* PHONE-FIRST LAYOUT REFINEMENT — Tacloban Beautified Loyalty Club */
+:root { color-scheme: light; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { width: 100%; max-width: 100%; overflow-x: clip; }
+img, canvas, video, iframe { max-width: 100%; }
+button, input, select, textarea { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 3px solid #d5a0a5;
+  outline-offset: 2px;
+}
+.field input, .manual-qr-row input, .search-box input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Tablets and compact laptops */
+@media (max-width: 900px) {
+  .auth-view { grid-template-columns: minmax(0, 1fr) minmax(320px, .9fr); gap: 26px; }
+  .hero-copy, .auth-card, .dashboard, .member-layout, .admin-workspace { min-width: 0; }
+  .member-layout { grid-template-columns: minmax(0, 1fr); }
+  .member-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qr-panel { grid-row: span 2; }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Phones */
+@media (max-width: 680px) {
+  html, body { min-width: 320px; }
+  .site-header {
+    min-height: 60px;
+    padding: 10px 13px;
+    gap: 8px;
+  }
+  .brand { min-width: 0; gap: 8px; }
+  .brand-copy { min-width: 0; }
+  .brand-copy strong { font-size: 8.5px; letter-spacing: .8px; white-space: nowrap; }
+  .brand-copy small { font-size: 7px; letter-spacing: 1.4px; }
+  .header-right { min-width: 0; gap: 6px; }
+  .mode-pill { white-space: nowrap; font-size: 7px; letter-spacing: .5px; padding: 5px 7px; }
+  #logoutButton { min-height: 40px; padding: 7px 9px; font-size: 10px; }
+
+  /* Put the useful login or registration form first on a phone. */
+  .auth-view {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    padding: 20px 13px 34px;
+    min-height: 0;
+  }
+  .auth-card {
+    order: 1;
+    width: 100%;
+    max-width: none;
+    justify-self: auto;
+    padding: 22px 17px 18px;
+    border-radius: 13px;
+  }
+  .hero-copy { order: 2; padding: 2px 3px 0; }
+  .hero-copy .preview-card-wrap { display: none; }
+  .hero-copy .eyebrow { font-size: 8px; letter-spacing: 1.35px; }
+  .hero-copy h1 { font-size: clamp(30px, 8.8vw, 39px); line-height: 1.12; letter-spacing: -1px; margin: 11px 0 9px; }
+  .hero-description { max-width: 100%; font-size: 11px; line-height: 1.65; }
+  .hero-points { flex-wrap: wrap; gap: 10px 18px; margin: 13px 0 0; }
+  .hero-point { gap: 7px; }
+  .point-icon { width: 31px; height: 31px; flex: 0 0 31px; font-size: 14px; }
+  .hero-point b { font-size: 10px; }
+  .hero-point small { font-size: 9px; }
+
+  .auth-heading h2 { font-size: 27px; }
+  .auth-heading p { font-size: 11px; margin-bottom: 16px; line-height: 1.55; }
+  .auth-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+  .auth-tab { min-height: 43px; padding: 10px 2px; font-size: 9px; white-space: nowrap; }
+  .auth-form { gap: 11px; }
+  .field { min-width: 0; gap: 5px; }
+  .field label { font-size: 9px; letter-spacing: .35px; }
+  .field input {
+    width: 100%;
+    height: 47px;
+    min-height: 47px;
+    padding: 0 11px;
+    border-radius: 7px;
+    font-size: 16px; /* prevents iOS Safari from zooming on focus */
+  }
+  .password-wrap { width: 100%; min-width: 0; }
+  .password-wrap input { padding-right: 69px !important; }
+  .password-visibility { min-width: 52px; min-height: 34px; right: 6px; font-size: 10px; }
+  .primary-button { width: 100%; min-height: 49px; font-size: 10px; }
+  .forgot-password { min-height: 40px; padding: 8px 2px; font-size: 11px; }
+  .form-meta { font-size: 10px; line-height: 1.5; }
+  .form-message { font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+  .setup-notice { font-size: 10px; overflow-wrap: anywhere; }
+  .auth-footnote { font-size: 9px; line-height: 1.5; }
+
+  .how-section { padding: 30px 13px 40px; }
+  .section-heading { margin-bottom: 20px; }
+  .section-heading h2 { font-size: 27px; line-height: 1.15; }
+  .section-heading p { font-size: 11px; line-height: 1.6; }
+  .steps-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .step-card { min-height: 0; padding: 14px 15px; }
+  .step-card h3 { font-size: 18px; }
+  .step-card p { font-size: 10px; line-height: 1.55; margin-bottom: 0; }
+  .terms-note { font-size: 9px; line-height: 1.55; }
+
+  .dashboard { width: 100%; max-width: 100%; padding: 22px 12px 42px; }
+  .dashboard-topline { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-bottom: 18px; }
+  .dashboard-topline > div:first-child { width: 100%; }
+  .dashboard-topline h1 { font-size: clamp(27px, 7.5vw, 33px); line-height: 1.13; letter-spacing: -.7px; margin: 8px 0 7px; overflow-wrap: anywhere; }
+  .dashboard-topline .muted { font-size: 10px; line-height: 1.5; }
+  .member-chip, .admin-chip { max-width: 100%; margin-top: 4px; padding: 8px 10px; }
+  .member-chip b, .admin-chip b { overflow-wrap: anywhere; }
+  .member-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .loyalty-panel, .info-panel, .admin-workspace, .report-card { min-width: 0; border-radius: 10px; }
+  .loyalty-panel { padding: 17px 13px; }
+  .panel-top { align-items: flex-start; gap: 7px; }
+  .panel-top h2, .workspace-heading h2 { font-size: 22px; }
+  .cycle-pill, .status-pill { flex: 0 0 auto; font-size: 8px; padding: 5px 7px; }
+  .stamp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 17px 0; }
+  .member-stamp { min-width: 0; min-height: 76px; gap: 3px; border-radius: 8px; }
+  .stamp-inner { font-size: 21px; }
+  .stamp-label { font-size: 7px; letter-spacing: .65px; }
+  .progress-row { gap: 7px; font-size: 9px; }
+  .progress-row span { min-width: 0; }
+  .progress-row b { flex: 0 0 auto; }
+  .reward-banner { align-items: flex-start; padding: 12px 10px; gap: 9px; }
+  .reward-banner b { font-size: 11px; }
+  .reward-banner p { font-size: 9px; line-height: 1.5; }
+  .member-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .qr-panel { grid-row: auto; }
+  .info-panel { padding: 16px 13px; }
+  .info-panel h3, .qr-panel-heading h3 { font-size: 19px; }
+  .info-line { align-items: flex-start; gap: 12px; font-size: 10px; }
+  .info-line span { flex: 0 0 83px; }
+  .info-line b { min-width: 0; overflow-wrap: anywhere; }
+  .member-qr-frame { width: min(210px, 70vw); min-height: min(210px, 70vw); padding: 9px; }
+  .member-qr-frame canvas, .member-qr-frame img { width: 100% !important; height: auto !important; }
+  .qr-code-text { max-width: 100%; font-size: 8px; word-break: break-all; }
+  .qr-save-button, .mark-read-button { min-height: 42px; padding: 9px 12px; font-size: 10px; }
+  .activity-heading { align-items: flex-start; }
+  .activity-heading h3 { font-size: 18px; }
+  .activity-item { gap: 8px; }
+  .activity-copy { min-width: 0; }
+  .activity-copy b, .activity-copy p { overflow-wrap: anywhere; }
+
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+  .stat-card { min-width: 0; min-height: 93px; grid-template-columns: 27px minmax(0, 1fr); column-gap: 7px; padding: 10px 8px; border-radius: 9px; }
+  .stat-icon { width: 27px; height: 27px; font-size: 13px; }
+  .stat-label { font-size: 7px; letter-spacing: .45px; overflow-wrap: anywhere; }
+  .stat-card strong { font-size: 23px; line-height: 1.1; }
+  .stat-card small { font-size: 8px; line-height: 1.3; overflow-wrap: anywhere; }
+  .admin-insights { grid-template-columns: minmax(0, 1fr); gap: 9px; margin-bottom: 12px; }
+  .report-card { padding: 14px 13px; }
+  .report-card h3 { font-size: 18px; }
+  .report-daily strong { font-size: 33px; }
+  .report-activity { grid-column: auto; }
+
+  .checkin-workspace { min-width: 0; margin-bottom: 12px; padding: 13px 11px; border-radius: 10px; }
+  .checkin-intro { gap: 9px; }
+  .checkin-icon { width: 37px; height: 37px; flex-basis: 37px; font-size: 18px; }
+  .checkin-intro > div { min-width: 0; }
+  .checkin-intro h2 { font-size: 19px; line-height: 1.2; overflow-wrap: anywhere; }
+  .checkin-intro p { font-size: 9px; line-height: 1.5; }
+  .checkin-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; margin: 13px 0 9px; }
+  .scan-button, .scan-stop-button { min-width: 0; min-height: 46px; padding: 0 10px; font-size: 9px; }
+  .scanner-frame { width: 100%; max-width: 100%; margin: 10px 0; padding: 7px; }
+  #qrReader { width: 100%; max-width: 100%; }
+  #qrReader video { display: block; width: 100% !important; max-height: 55vh; object-fit: cover; }
+  .scanner-help { font-size: 9px; line-height: 1.45; }
+  .manual-qr-form, .scan-result { width: 100%; max-width: 100%; margin: 11px 0 0; }
+  .manual-qr-form label { font-size: 9px; line-height: 1.5; }
+  .manual-qr-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .manual-qr-row input { width: 100%; min-height: 46px; height: 46px; font-size: 14px; }
+  .manual-qr-row button { width: 100%; min-height: 45px; }
+  .scan-result { padding: 11px; }
+  .scan-result-person h3 { font-size: 17px; }
+  .scan-result-person p { overflow-wrap: anywhere; }
+  .scan-mini-stamps { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .scan-mini-stamps i { width: min(100%, 34px); height: auto; aspect-ratio: 1; justify-self: center; font-size: 9px; }
+  .checkin-confirm-button { min-height: 49px; font-size: 10px; }
+  .scan-reset-button { min-height: 38px; }
+
+  .admin-workspace { padding: 14px 10px; }
+  .workspace-heading { display: grid; gap: 10px; }
+  .workspace-heading > div:first-child { min-width: 0; }
+  .workspace-heading p { line-height: 1.45; }
+  .search-box { width: 100%; min-width: 0; min-height: 44px; }
+  .search-box input { width: 100%; min-width: 0; height: 42px; font-size: 14px; }
+  .member-table-wrap { overflow: visible; }
+  .member-table, .member-table tbody, .member-table tr, .member-table td { display: block; width: 100%; min-width: 0; }
+  .member-table thead { display: none; }
+  .member-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; margin: 9px 0; padding: 11px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+  .member-table td { padding: 3px 1px; border: 0; }
+  .member-table td:first-child { grid-column: 1 / -1; }
+  .member-table td:nth-child(2), .member-table td:nth-child(3) { display: flex; align-items: center; width: auto; gap: 5px; margin: 0; }
+  .member-table td:nth-child(3) { justify-content: flex-end; }
+  .member-table td:last-child { grid-column: 1 / -1; padding-top: 7px; border-top: 1px solid #f3ecea; margin-top: 4px; }
+  .person-cell { min-width: 0; }
+  .person-info { min-width: 0; }
+  .person-info b, .person-info small { overflow-wrap: anywhere; }
+  .action-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .small-action { min-width: 0; min-height: 40px; padding: 6px 4px; font-size: 8px; white-space: normal; overflow-wrap: anywhere; }
+  .admin-footnote { font-size: 8px; line-height: 1.5; }
+
+  .history-modal { align-items: end; padding: 0; }
+  .history-card { width: 100%; max-width: none; max-height: 88dvh; padding: 25px 17px max(18px, env(safe-area-inset-bottom)); border-radius: 15px 15px 0 0; overflow-y: auto; }
+  .modal-close { min-width: 42px; min-height: 42px; right: 7px; top: 5px; }
+  .site-footer { padding: 18px 13px max(18px, env(safe-area-inset-bottom)); gap: 8px; }
+  .site-footer p { font-size: 8px; }
+  .toast { bottom: max(14px, env(safe-area-inset-bottom)); width: max-content; max-width: calc(100vw - 24px); font-size: 10px; }
+}
+
+/* Smaller phones */
+@media (max-width: 390px) {
+  .site-header { padding-left: 10px; padding-right: 10px; }
+  .brand-mark { width: 33px; height: 33px; flex-basis: 33px; }
+  .brand-copy strong { font-size: 7.7px; letter-spacing: .45px; }
+  .brand-copy small { font-size: 6.5px; letter-spacing: 1px; }
+  .mode-pill { font-size: 6.5px; padding: 4px 5px; }
+  .auth-view { padding-left: 10px; padding-right: 10px; }
+  .auth-card { padding-left: 13px; padding-right: 13px; }
+  .auth-tab { font-size: 8px; }
+  .dashboard { padding-left: 9px; padding-right: 9px; }
+  .stat-card { padding-left: 7px; padding-right: 6px; }
+  .stat-label { font-size: 6.5px; }
+  .action-buttons { gap: 4px; }
+  .small-action { font-size: 7px; }
+}
+
+/* Very small phones */
+@media (max-width: 340px) {
+  .header-right .mode-pill { display: none; }
+  .auth-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .auth-tab { font-size: 7.5px; }
+  .stamp-grid { gap: 5px; }
+  .member-stamp { min-height: 68px; }
+  .member-stamp .stamp-label { font-size: 6px; }
+  .stats-grid { gap: 5px; }
+  .stat-card { grid-template-columns: 23px minmax(0, 1fr); column-gap: 5px; }
+  .stat-icon { width: 23px; height: 23px; }
+}
+
+/* Short landscape phone screens: keep controls reachable and scrolling natural. */
+@media (max-height: 520px) and (max-width: 900px) {
+  .auth-view { min-height: 0; }
+  .preview-card-wrap { display: none; }
+  .history-card { max-height: 94vh; }
+  #qrReader video { max-height: 48vh; }
+}
