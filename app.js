@@ -68,7 +68,7 @@
     if (!ready) throw new Error("The clinic database is not connected.");
     const email = String(pendingConfirmationEmail || "").trim().toLowerCase();
     if (!email) throw new Error("Register first, then use this button if your confirmation email expires.");
-    const cooldown = beginEmailCooldown("signup_resend", email);
+    const cooldown = beginEmailCooldown("signup", email);
     const redirectTo = window.BEAUTIFIED_SITE_URL || "https://0xtexr.github.io/Tacloban-Beautified-Loyalty/";
     try {
       const { error } = await db.auth.resend({
