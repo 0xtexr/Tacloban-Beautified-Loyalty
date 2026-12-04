@@ -7,13 +7,84 @@
   const ready = !!(window.BEAUTIFIED_SUPABASE_URL && window.BEAUTIFIED_SUPABASE_ANON_KEY &&
     window.supabase && typeof window.supabase.createClient === "function");
   const db = ready ? window.supabase.createClient(window.BEAUTIFIED_SUPABASE_URL, window.BEAUTIFIED_SUPABASE_ANON_KEY) : null;
-  let mode = "memberLogin", user = null, members = [], report = {}, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null;
+  let mode = "memberLogin", user = null, members = [], report = {}, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
 
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const initials = (n) => String(n || "TB").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase() || "TB";
   const date = (v) => { if (!v) return "—"; const d = new Date(v); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"}); };
   const birthday = (v) => { if (!v) return "Not provided"; const d = new Date(String(v).slice(0,10)+"T00:00:00"); return Number.isNaN(d.getTime()) ? "Not provided" : d.toLocaleDateString("en-PH",{month:"long",day:"numeric"}); };
   function message(text, type) { $("#authMessage").textContent = text || ""; $("#authMessage").className = "form-message" + (type ? " " + type : ""); }
+  function isEmailRateLimit(error) {
+    const text = String(error?.message || "") + " " + String(error?.code || "");
+    return Number(error?.status || error?.statusCode || 0) === 429 ||
+      /over_email_send_rate_limit|email rate limit exceeded|too many requests/i.test(text);
+  }
+
+  function authFriendlyMessage(error) {
+    if (isEmailRateLimit(error)) {
+      return "Supabase's built-in email sender has reached its shared project limit of 2 emails per hour. This request was blocked before an email could be sent. Please do not keep pressing Register or Forgot password. The permanent fix is to connect a custom SMTP email provider for the clinic.";
+    }
+    const text = String(error?.message || "");
+    if (/already registered|user already exists|already been registered/i.test(text)) {
+      return "This email may already have an account. Please use Member login or Admin login instead. Use Forgot password if you no longer remember the password.";
+    }
+    if (/email not confirmed/i.test(text)) {
+      return "Your email has not been confirmed yet. Open the newest confirmation email, or use Resend confirmation email on the Register tab.";
+    }
+    return text || "Something went wrong. Please try again.";
+  }
+
+  // Browser-side guard against accidental repeated email requests.
+  // Supabase remains the authoritative rate limiter; this only prevents rapid taps
+  // from the same browser and does not increase the provider's project-wide quota.
+  function beginEmailCooldown(action, email) {
+    const key = "tb_loyalty_email_cooldown_" + action + "_" + String(email || "").trim().toLowerCase();
+    const now = Date.now();
+    try {
+      const until = Number(localStorage.getItem(key) || 0);
+      if (until > now) {
+        const seconds = Math.ceil((until - now) / 1000);
+        throw new Error("Please wait " + seconds + " seconds before requesting another email for this address.");
+      }
+      localStorage.setItem(key, String(now + 60000));
+    } catch (error) {
+      if (error instanceof Error && /Please wait/.test(error.message)) throw error;
+      // Continue if browser storage is blocked; Supabase still enforces its own limits.
+    }
+    return {
+      success() {
+        try { localStorage.setItem(key, String(Date.now() + 60000)); } catch (_) {}
+      },
+      failure(error) {
+        try {
+          if (isEmailRateLimit(error)) localStorage.setItem(key, String(Date.now() + 300000));
+          else localStorage.removeItem(key);
+        } catch (_) {}
+      }
+    };
+  }
+
+  async function resendConfirmationEmail() {
+    if (!ready) throw new Error("The clinic database is not connected.");
+    const email = String(pendingConfirmationEmail || "").trim().toLowerCase();
+    if (!email) throw new Error("Register first, then use this button if your confirmation email expires.");
+    const cooldown = beginEmailCooldown("signup_resend", email);
+    const redirectTo = window.BEAUTIFIED_SITE_URL || "https://0xtexr.github.io/Tacloban-Beautified-Loyalty/";
+    try {
+      const { error } = await db.auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo: redirectTo }
+      });
+      if (error) throw error;
+      cooldown.success();
+      message("A new confirmation email has been requested. Use the newest email only, and check your Spam folder too.", "success");
+    } catch (error) {
+      cooldown.failure(error);
+      throw new Error(authFriendlyMessage(error));
+    }
+  }
+
   function toast(text) { const n=$("#toast"); n.textContent=text; n.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>n.classList.remove("show"),3200); }
   function setMode(next) {
     mode=next;
@@ -29,12 +100,12 @@
         '<div class="field"><label for="phone">MOBILE NUMBER</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="09XX XXX XXXX" required maxlength="25"></div>'+
         '<div class="field"><label for="birthday">BIRTHDAY <span class="optional-label">OPTIONAL</span></label><input id="birthday" name="birthday" type="date" autocomplete="bday"></div>'+
         '<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"></div>'+
-        '<div class="field"><label for="password">CREATE PASSWORD</label><input id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8"></div>'+
-        '<div class="form-meta">Birthday is optional and used only for clinic birthday greetings and offers.</div>'
+        '<div class="field"><label for="password">CREATE PASSWORD</label><input id="password" name="password" type="password" autocomplete="new-password" placeholder="Use at least 12 characters" required minlength="12"></div>'+
+        '<div class="form-meta">Birthday is optional. Use a unique password of at least 12 characters; avoid names, birthdays, or passwords used elsewhere.</div>'
       : '<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required maxlength="254"></div>'+
         '<div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>'+
         '<div class="form-meta">'+(admin?"For authorized clinic staff only.":"Welcome back to your beauty club.")+'</div>';
-    $("#authForm").innerHTML=fields+'<button class="primary-button" type="submit" '+(ready?"":"disabled")+'>'+submit+'</button>'+(reg?'':'<button class="forgot-password" id="forgotPasswordButton" type="button">Forgot password?</button>');
+    $("#authForm").innerHTML=fields+'<button class="primary-button" type="submit" '+(ready?"":"disabled")+'>'+submit+'</button>'+(reg?'<button class="forgot-password resend-confirmation" id="resendConfirmationButton" type="button" '+(pendingConfirmationEmail?'':'hidden')+'>Resend confirmation email</button>':'<button class="forgot-password" id="forgotPasswordButton" type="button">Forgot password?</button>');
     $(".auth-tabs").classList.remove("hidden");
     addPasswordVisibilityControls($("#authForm"));
     message("");
@@ -83,10 +154,17 @@
       $("#authForm #email")?.focus();
       return;
     }
+    const cooldown = beginEmailCooldown("password_reset", email);
     const redirectTo = window.BEAUTIFIED_SITE_URL || "https://0xtexr.github.io/Tacloban-Beautified-Loyalty/";
-    const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
-    if (error) throw error;
-    message("If an account exists for that email, a password-reset link has been sent. Check your Inbox and Spam folder.", "success");
+    try {
+      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw error;
+      cooldown.success();
+      message("If an account exists for that email, a password-reset link has been requested. Check Inbox and Spam. Wait at least 60 seconds before requesting another.", "success");
+    } catch (error) {
+      cooldown.failure(error);
+      throw new Error(authFriendlyMessage(error));
+    }
   }
 
   function showPasswordRecoveryForm() {
@@ -125,12 +203,32 @@
     const bday=String(data.get("birthday")||"").trim()||null, email=String(data.get("email")||"").trim().toLowerCase(), pass=String(data.get("password")||"");
     if(full.length<2) throw new Error("Please enter your full name.");
     if(phone.length<7) throw new Error("Please enter a valid mobile number.");
-    if(pass.length<8) throw new Error("Your password must contain at least 8 characters.");
-    const {data:res,error}=await db.auth.signUp({email,password:pass,options:{emailRedirectTo:(window.BEAUTIFIED_SITE_URL || "https://0xtexr.github.io/Tacloban-Beautified-Loyalty/"),data:{full_name:full,phone,birthday:bday}}});
-    if(error) throw error;
-    if(res.session && res.user){user={id:res.user.id,email:res.user.email,role:"member"};await loadMember();showDash("member");}
-    else message("Your account was created. Please check your email to confirm it, then sign in.","success");
+    if(pass.length<12) throw new Error("Use at least 12 characters for a stronger password.");
+    const cooldown = beginEmailCooldown("signup", email);
+    const redirectTo = window.BEAUTIFIED_SITE_URL || "https://0xtexr.github.io/Tacloban-Beautified-Loyalty/";
+    try {
+      const {data:res,error}=await db.auth.signUp({
+        email,
+        password:pass,
+        options:{emailRedirectTo:redirectTo,data:{full_name:full,phone,birthday:bday}}
+      });
+      if(error) throw error;
+      cooldown.success();
+      if(res.session && res.user){
+        pendingConfirmationEmail = "";
+        user={id:res.user.id,email:res.user.email,role:"member"};
+        await loadMember();showDash("member");
+      } else {
+        pendingConfirmationEmail = email;
+        $("#resendConfirmationButton")?.removeAttribute("hidden");
+        message("Your account request was accepted. Check your email for the confirmation link. If it expires, use Resend confirmation email below instead of registering again.", "success");
+      }
+    } catch(error) {
+      cooldown.failure(error);
+      throw new Error(authFriendlyMessage(error));
+    }
   }
+
   async function login(data) {
     if(!ready) throw new Error("The clinic database has not been connected yet.");
     const email=String(data.get("email")||"").trim().toLowerCase(), password=String(data.get("password")||"");
@@ -310,11 +408,24 @@
         button.disabled = true;
         button.textContent = "SENDING RESET LINK…";
         try { await sendPasswordReset(); }
-        catch (err) { console.error(err); message(err.message || "Could not send the reset email.", "error"); }
+        catch (err) { console.error(err); message(authFriendlyMessage(err), "error"); }
         finally {
           if ($("#forgotPasswordButton")) {
             $("#forgotPasswordButton").disabled = false;
             $("#forgotPasswordButton").textContent = "Forgot password?";
+          }
+        }
+      }
+      if (e.target.closest("#resendConfirmationButton")) {
+        const button = $("#resendConfirmationButton");
+        button.disabled = true;
+        button.textContent = "SENDING CONFIRMATION…";
+        try { await resendConfirmationEmail(); }
+        catch (err) { console.error(err); message(authFriendlyMessage(err), "error"); }
+        finally {
+          if ($("#resendConfirmationButton")) {
+            $("#resendConfirmationButton").disabled = false;
+            $("#resendConfirmationButton").textContent = "Resend confirmation email";
           }
         }
       }
@@ -327,7 +438,7 @@
         else if(mode==="passwordReset") await saveRecoveredPassword(data);
         else await login(data);
       }
-      catch(err){console.error(err);message(err.message||"Something went wrong. Please try again.","error");}
+      catch(err){console.error(err);message(authFriendlyMessage(err),"error");}
       finally{
         const b=$("#authForm button[type=submit]");
         if(b){
