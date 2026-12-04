@@ -840,3 +840,98 @@ grant execute on function public.is_admin() to authenticated;
 
 -- Index staff attribution for efficient activity and history lookups.
 create index if not exists visit_logs_admin_id_idx on public.visit_logs(admin_id);
+
+
+-- ADMIN MEMBERSHIP ACTIVITY FEED: includes member names and contact numbers.
+create index if not exists visit_logs_created_at_id_idx
+  on public.visit_logs (created_at desc, id desc);
+
+create or replace function public.admin_list_membership_activity(
+  p_limit integer default 100,
+  p_offset integer default 0
+)
+returns table (
+  id bigint,
+  customer_id uuid,
+  customer_name text,
+  customer_phone text,
+  customer_email text,
+  action text,
+  visit_number smallint,
+  notes text,
+  created_at timestamptz,
+  staff_name text
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+set row_security = off
+as $$
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Admin access required';
+  end if;
+
+  return query
+  select vl.id, vl.customer_id, p.full_name, nullif(trim(p.phone), ''), p.email,
+         vl.action, vl.visit_number, vl.notes, vl.created_at,
+         coalesce(nullif(trim(vl.staff_name), ''), a.display_name, 'Former staff / unavailable')
+  from public.visit_logs vl
+  join public.profiles p on p.id = vl.customer_id
+  left join public.admins customer_admin on customer_admin.user_id = p.id
+  left join public.admins a on a.user_id = vl.admin_id
+  where customer_admin.user_id is null
+  order by vl.created_at desc, vl.id desc
+  limit least(greatest(coalesce(p_limit, 100), 1), 250)
+  offset greatest(coalesce(p_offset, 0), 0);
+end;
+$$;
+
+revoke all on function public.admin_list_membership_activity(integer, integer)
+  from public, anon;
+grant execute on function public.admin_list_membership_activity(integer, integer)
+  to authenticated;
+
+-- Require a real birthday for every new customer signup. Existing profiles with
+-- missing birthdays remain intact and visible for follow-up by the clinic team.
+create or replace function public.handle_new_loyalty_customer()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  member_birthday date;
+begin
+  if nullif(trim(new.raw_user_meta_data ->> 'birthday'), '') is null then
+    raise exception 'Birthday is required to create a loyalty membership account.';
+  end if;
+  member_birthday := (new.raw_user_meta_data ->> 'birthday')::date;
+  if member_birthday > (now() at time zone 'Asia/Manila')::date then
+    raise exception 'Birthday cannot be in the future.';
+  end if;
+
+  insert into public.profiles (id, full_name, email, phone, birthday)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), 'New Member'),
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data ->> 'phone', ''),
+    member_birthday
+  )
+  on conflict (id) do update set
+    full_name = excluded.full_name,
+    email = excluded.email,
+    phone = excluded.phone,
+    birthday = excluded.birthday;
+
+  insert into public.loyalty_cards (customer_id, visits, cycle_number)
+  values (new.id, 0, 1)
+  on conflict (customer_id) do nothing;
+  return new;
+end;
+$$;
+
+revoke execute on function public.handle_new_loyalty_customer()
+  from public, anon, authenticated;

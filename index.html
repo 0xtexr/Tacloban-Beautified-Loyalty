@@ -135,8 +135,13 @@
       </section>
       <div class="admin-workspace">
         <div class="workspace-heading"><div><span class="mini-kicker">MEMBER DIRECTORY</span><h2>Your loyalty members</h2><p class="muted small">Select a member to record a visit or redeem their reward.</p></div><div class="search-box"><span>⌕</span><input id="memberSearch" type="search" placeholder="Search name, email or mobile" aria-label="Search members"></div></div>
-        <div class="member-table-wrap"><table class="member-table"><thead><tr><th>MEMBER</th><th>VISITS</th><th>CARD STATUS</th><th class="actions-heading">ACTIONS</th></tr></thead><tbody id="adminMemberRows"></tbody></table><div id="emptyMembers" class="empty-state hidden"><span>♡</span><b>No members found</b><p>Try a different search or register a test member.</p></div></div>
+        <div class="member-table-wrap"><table class="member-table"><thead><tr><th>MEMBER</th><th>PHONE NUMBER</th><th>BIRTHDAY</th><th>VISITS</th><th>CARD STATUS</th><th class="actions-heading">ACTIONS</th></tr></thead><tbody id="adminMemberRows"></tbody></table><div id="emptyMembers" class="empty-state hidden"><span>♡</span><b>No members found</b><p>Try a different search or register a member.</p></div></div>
       </div>
+      <section class="admin-workspace membership-log" aria-labelledby="membershipLogHeading">
+        <div class="workspace-heading"><div><span class="mini-kicker">COMPLETE MEMBER HISTORY</span><h2 id="membershipLogHeading">Membership activity log</h2><p class="muted small">Every recorded loyalty visit and reward redemption, with member contact details and the staff account responsible.</p></div><div class="search-box"><span>⌕</span><input id="activitySearch" type="search" placeholder="Search member, phone or staff" aria-label="Search membership activity"></div></div>
+        <div class="member-table-wrap"><table class="member-table activity-log-table"><thead><tr><th>DATE & TIME</th><th>MEMBER</th><th>PHONE NUMBER</th><th>ACTIVITY</th><th>HANDLED BY</th></tr></thead><tbody id="membershipActivityRows"></tbody></table><div id="emptyMembershipActivity" class="empty-state hidden"><span>♡</span><b>No membership activity found</b><p>Check-ins and reward redemptions will be listed here.</p></div></div>
+        <div class="activity-log-footer"><span class="muted small" id="activityLogCount">Showing recent activity</span><button class="small-action" id="loadMoreActivityButton" type="button">Load older activity</button></div>
+      </section>
       <div class="admin-footnote"><span>ⓘ</span> Each member can collect up to six visits per card. Redeeming a completed reward starts a new card cycle.</div>
     </section>
 
