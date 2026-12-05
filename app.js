@@ -593,7 +593,7 @@
   }
 
   function normalizeToken(raw) {
-    const v=String(raw||"").replace(/[\\u200B-\\u200D\\uFEFF]/g,"").trim().replace(/^TBLOYALTY:/i,"").trim();
+    const v=String(raw||"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim().replace(/^TBLOYALTY:/i,"").trim();
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)?v:null;
   }
   function scanMessage(text) { scanned=null;const b=$("#scanResult");b.classList.remove("hidden","success");b.innerHTML='<p class="scan-message">'+esc(text)+'</p>'; }
