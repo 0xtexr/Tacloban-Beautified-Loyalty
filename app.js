@@ -9,6 +9,36 @@
   const db = ready ? window.supabase.createClient(window.BEAUTIFIED_SUPABASE_URL, window.BEAUTIFIED_SUPABASE_ANON_KEY) : null;
   let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, missedVisitMemberId = null, selectedPhotoMemberId = null, profilePhotoUrls = {}, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
 
+  let qrRenderSequence = 0;
+  const libraryPromises = Object.create(null);
+
+  async function loadBrowserLibrary(globalName, sources) {
+    if (typeof window[globalName] === "function") return window[globalName];
+    if (libraryPromises[globalName]) return libraryPromises[globalName];
+
+    libraryPromises[globalName] = (async () => {
+      let lastError = null;
+      for (const src of sources) {
+        try {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = src;
+            script.async = true;
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("Could not load " + globalName));
+            document.head.appendChild(script);
+          });
+          if (typeof window[globalName] === "function") return window[globalName];
+          lastError = new Error(globalName + " did not initialize.");
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      throw lastError || new Error(globalName + " is unavailable.");
+    })().finally(() => { libraryPromises[globalName] = null; });
+    return libraryPromises[globalName];
+  }
+
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const initials = (n) => String(n || "TB").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase() || "TB";
   const date = (v) => { if (!v) return "—"; const d = new Date(v); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"}); };
@@ -301,10 +331,27 @@
     $("#markNotificationsRead").disabled=!notices.some(n=>!n.read_at);
     renderQr(p.qr_token);
   }
-  function renderQr(token) {
-    const box=$("#memberQr"); box.innerHTML=""; $("#memberQrCode").textContent=token?"TBLOYALTY:"+token:"Your QR code is not available yet.";
-    if(!token || typeof window.QRCode!=="function"){box.textContent="QR preview unavailable. Refresh while connected to the internet.";return;}
-    new window.QRCode(box,{text:"TBLOYALTY:"+token,width:190,height:190,colorDark:"#302a2c",colorLight:"#fff",correctLevel:window.QRCode.CorrectLevel.H});
+  async function renderQr(token) {
+    const box=$("#memberQr"), renderId=++qrRenderSequence;
+    box.innerHTML="";
+    $("#memberQrCode").textContent=token?"TBLOYALTY:"+token:"Your QR code is not available yet.";
+    if(!token){box.textContent="Your QR code is not available yet.";return;}
+    box.textContent="Preparing your secure QR code…";
+    try {
+      const QR=await loadBrowserLibrary("QRCode",[
+        "https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+      ]);
+      if(renderId!==qrRenderSequence)return;
+      box.innerHTML="";
+      new QR(box,{text:"TBLOYALTY:"+token,width:260,height:260,colorDark:"#302a2c",colorLight:"#fff",correctLevel:QR.CorrectLevel.M});
+      const img=box.querySelector("img");
+      if(img){img.alt="Your Tacloban Beautified loyalty QR code";img.style.imageRendering="pixelated";}
+      if(!img&&!box.querySelector("canvas"))throw new Error("QR image was not generated.");
+    } catch(error) {
+      console.error("Loyalty QR generation failed:",error);
+      if(renderId===qrRenderSequence)box.textContent="Your QR code could not load on this connection. Please refresh or ask our clinic team for help.";
+    }
   }
   function saveQr() {
     const box=$("#memberQr"), canvas=box.querySelector("canvas"), img=box.querySelector("img"), url=canvas?canvas.toDataURL("image/png"):(img&&img.src);
@@ -546,7 +593,7 @@
   }
 
   function normalizeToken(raw) {
-    const v=String(raw||"").trim().replace(/^TBLOYALTY:/i,"").trim();
+    const v=String(raw||"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim().replace(/^TBLOYALTY:/i,"").trim();
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)?v:null;
   }
   function scanMessage(text) { scanned=null;const b=$("#scanResult");b.classList.remove("hidden","success");b.innerHTML='<p class="scan-message">'+esc(text)+'</p>'; }
@@ -585,16 +632,64 @@
     scanner=null;scannerRunning=false;scanLock=false;
   }
   async function startScanner() {
-    if(typeof window.Html5Qrcode!=="function")return scanMessage("Camera scanner could not load. Use manual QR entry or refresh with an internet connection.");
-    $("#scanResult").classList.add("hidden");$("#scannerFrame").classList.remove("hidden");$("#startScannerButton").classList.add("hidden");$("#stopScannerButton").classList.remove("hidden");
-    scanner=new window.Html5Qrcode("qrReader");scanLock=false;
-    const size=Math.max(180,Math.min(270,Math.floor(window.innerWidth-80)));
     try {
-      await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:size,height:size},aspectRatio:1},async text=>{
-        if(scanLock)return;scanLock=true;const found=text;await stopScanner();$("#manualQrInput").value=found;await lookup(found);
-      },()=>{});
+      if(typeof window.Html5Qrcode!=="function") {
+        await loadBrowserLibrary("Html5Qrcode",[
+          "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js",
+          "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"
+        ]);
+      }
+    } catch(error) {
+      console.error("Loyalty scanner library failed to load:",error);
+      return scanMessage("Camera scanner could not load. Please refresh, allow camera access, or use manual QR entry.");
+    }
+
+    $("#scanResult").classList.add("hidden");
+    $("#scannerFrame").classList.remove("hidden");
+    $("#startScannerButton").classList.add("hidden");
+    $("#stopScannerButton").classList.remove("hidden");
+    scanner=new window.Html5Qrcode("qrReader");
+    scanLock=false;
+
+    const decoded=async text=>{
+      if(scanLock)return;
+      scanLock=true;
+      await stopScanner();
+      $("#manualQrInput").value=String(text||"").trim();
+      await lookup(text);
+    };
+    const config={
+      fps:12,
+      qrbox:(width,height)=>{
+        const side=Math.max(150,Math.floor(Math.min(width,height)*0.70));
+        return {width:Math.min(side,width),height:Math.min(side,height)};
+      },
+      aspectRatio:1,
+      disableFlip:false
+    };
+
+    try {
+      try {
+        await scanner.start({facingMode:"environment"},config,decoded,(message,error)=>{
+          if(error)console.debug("QR scan frame not decoded:",message);
+        });
+      } catch(firstCameraError) {
+        console.warn("Environment-facing camera unavailable; checking device cameras.",firstCameraError);
+        const cameras=await window.Html5Qrcode.getCameras();
+        if(!cameras||!cameras.length)throw firstCameraError;
+        const preferred=cameras.find(camera=>/back|rear|environment|world/i.test(camera.label||""))||cameras[cameras.length-1];
+        await scanner.start(preferred.id,config,decoded,()=>{});
+      }
       scannerRunning=true;
-    } catch(e) {try{if(scanner)await scanner.clear();}catch(_){}scanner=null;scannerRunning=false;$("#scannerFrame").classList.add("hidden");$("#startScannerButton").classList.remove("hidden");$("#stopScannerButton").classList.add("hidden");scanMessage(e.message||"Camera access unavailable. Allow camera access and use HTTPS, or enter the code manually.");}
+    } catch(error) {
+      console.error("Loyalty camera start failed:",error);
+      try{if(scanner)await scanner.clear();}catch(_){}
+      scanner=null;scannerRunning=false;scanLock=false;
+      $("#scannerFrame").classList.add("hidden");
+      $("#startScannerButton").classList.remove("hidden");
+      $("#stopScannerButton").classList.add("hidden");
+      scanMessage(error.message||"Camera access unavailable. Allow camera permission, use HTTPS, or enter the QR code manually.");
+    }
   }
   async function logout() {
     await stopScanner();scanned=null;if(ready)await db.auth.signOut();user=null;members=[];$("#memberSearch").value="";showAuth();toast("You have been logged out.");
