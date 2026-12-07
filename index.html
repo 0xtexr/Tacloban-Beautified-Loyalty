@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261207-premium1" />
+  <link rel="stylesheet" href="styles.css?v=20261207-owner-delete-name1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" referrerpolicy="no-referrer"></script>
   <script src="config.js"></script>
-  <script defer src="app.js?v=20261207-premium1"></script>
+  <script defer src="app.js?v=20261207-owner-delete-name1"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -114,7 +114,7 @@
     </section>
 
     <section class="dashboard hidden" id="adminDashboard">
-      <div class="dashboard-topline admin-topline"><div><span class="mini-kicker">STAFF CONTROL CENTER</span><h1>Welcome to the <em>back office.</em></h1><p class="muted">Manage members, record visits, and redeem completed cards.</p></div><div class="admin-chip"><span class="admin-avatar">✦</span><span><b id="adminName">Clinic Admin</b><small>AUTHORIZED ADMIN</small></span></div></div>
+      <div class="dashboard-topline admin-topline"><div><span class="mini-kicker">STAFF CONTROL CENTER</span><h1>Welcome to the <em>back office.</em></h1><p class="muted">Manage members, record visits, and redeem completed cards.</p></div><div class="admin-chip admin-chip-editable"><span class="admin-avatar">✦</span><span><b id="adminName">Clinic Admin</b><small>AUTHORIZED ADMIN</small></span><button class="admin-name-edit-button" id="editAdminNameButton" type="button" title="Change your admin display name">Edit name</button></div></div>
       <nav class="admin-command-bar" aria-label="Admin shortcuts"><div class="admin-command-links"><button type="button" data-admin-jump="#checkinWorkspace">Check-in</button><button type="button" data-admin-jump="#adminInsights">Insights</button><button type="button" data-admin-jump="#memberDirectory">Members</button><button type="button" data-admin-jump="#activityLog">Activity</button></div><div class="admin-command-meta"><span id="adminLastUpdated">Loading dashboard…</span><button class="admin-refresh-button" id="refreshAdminButton" type="button"><span aria-hidden="true">↻</span> Refresh</button></div></nav><section class="checkin-workspace" id="checkinWorkspace" aria-labelledby="checkinHeading">
         <div class="checkin-intro"><span class="checkin-icon">▦</span><div><span class="mini-kicker">FAST CLINIC CHECK-IN</span><h2 id="checkinHeading">Scan a member's QR code</h2><p class="muted small">Point your phone camera at the member's personal loyalty QR. Review the account, then confirm the visit.</p></div></div>
         <div class="checkin-controls"><button class="scan-button" id="startScannerButton" type="button"><span>▦</span> Scan with camera</button><button class="scan-stop-button hidden" id="stopScannerButton" type="button">Stop camera</button></div>
@@ -160,6 +160,21 @@
           <div class="field"><label for="missedVisitDate">ACTUAL VISIT DATE</label><input id="missedVisitDate" name="visit_date" type="date" required></div>
           <div class="field"><label for="missedVisitReason">REASON FOR LATE ENTRY</label><textarea id="missedVisitReason" name="reason" rows="3" minlength="5" maxlength="250" placeholder="Example: Client visited, but the team forgot to record the stamp." required></textarea><small class="field-hint">Required for the clinic's correction history.</small></div>
           <button class="primary-button" id="saveMissedVisitButton" type="submit">ADD MISSED VISIT</button>
+        </form>
+      </div>
+    </div>
+    <div class="history-modal hidden" id="adminProfileModal" role="dialog" aria-modal="true" aria-labelledby="adminProfileTitle">
+      <div class="history-backdrop" data-close-admin-profile></div>
+      <div class="history-card admin-profile-card">
+        <button type="button" class="modal-close" data-close-admin-profile aria-label="Close">×</button>
+        <span class="mini-kicker">ADMIN PROFILE</span>
+        <h2 id="adminProfileTitle">Change your display name</h2>
+        <p class="muted small">This name is shown in the clinic admin dashboard and staff activity reports.</p>
+        <form id="adminProfileForm" class="admin-profile-form">
+          <label for="adminDisplayNameInput">DISPLAY NAME</label>
+          <input id="adminDisplayNameInput" name="display_name" type="text" minlength="2" maxlength="60" autocomplete="name" required>
+          <p id="adminProfileMessage" class="form-message" role="status" aria-live="polite"></p>
+          <button class="primary-button" id="saveAdminDisplayNameButton" type="submit">SAVE NAME</button>
         </form>
       </div>
     </div>

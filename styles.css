@@ -520,3 +520,40 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; }
 }
+
+
+/* Owner-only permanent member deletion and admin display-name editor */
+.admin-chip-editable { flex-wrap:wrap; }
+.admin-name-edit-button {
+  margin-left:4px;
+  padding:5px 8px;
+  border:1px solid #eadbd8;
+  border-radius:6px;
+  background:#fff8f7;
+  color:var(--rose-dark);
+  font:700 9px var(--sans);
+}
+.admin-name-edit-button:hover { background:#f7eceb; }
+.admin-profile-card { width:min(100%,480px); }
+.admin-profile-card h2 { margin:7px 0 8px; font:500 27px var(--serif); }
+.admin-profile-form { display:grid; gap:9px; margin-top:16px; }
+.admin-profile-form label { color:#766b6e; font-size:9px; font-weight:700; letter-spacing:1px; }
+.admin-profile-form input {
+  width:100%; height:46px; padding:0 12px;
+  border:1px solid #eadfdd; border-radius:7px;
+  background:#fffdfc; color:var(--ink); font:14px var(--sans); outline:0;
+}
+.admin-profile-form input:focus { border-color:#c88b93; box-shadow:0 0 0 3px #f8eded; }
+.admin-profile-form .form-message { min-height:15px; margin:0; color:#a45159; }
+.permanent-delete-action {
+  border-color:#edc8c9!important;
+  background:#fff1f1!important;
+  color:#a13e49!important;
+  font-weight:800!important;
+}
+.permanent-delete-action:hover { background:#fce1e2!important; border-color:#dca5a8!important; }
+@media(max-width:680px) {
+  .admin-chip-editable { display:grid; grid-template-columns:auto 1fr; width:100%; }
+  .admin-name-edit-button { grid-column:2; justify-self:start; margin-left:0; }
+  .admin-profile-card { padding:22px 18px; }
+}

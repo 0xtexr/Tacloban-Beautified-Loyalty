@@ -9,7 +9,7 @@
   const db = ready ? window.supabase.createClient(window.BEAUTIFIED_SUPABASE_URL, window.BEAUTIFIED_SUPABASE_ANON_KEY) : null;
   let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, missedVisitMemberId = null, selectedPhotoMemberId = null, profilePhotoUrls = {}, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
 
-  let canManageMembers = false;
+  let canManageMembers = false, isOwner = false;
   let qrRenderSequence = 0;
   const libraryPromises = Object.create(null);
 
@@ -380,14 +380,16 @@
   async function markRead() { const {error}=await db.rpc("customer_mark_notifications_read");if(error)return toast(error.message);await loadMember();toast("Your notifications are marked as read."); }
 
   async function loadAdmin() {
-    const [m,r,a,permission]=await Promise.all([
+    const [m,r,a,permission,roleResult]=await Promise.all([
       db.rpc("admin_list_members_v2"),
       db.rpc("admin_dashboard_report"),
       db.rpc("admin_list_membership_activity",{p_limit:100,p_offset:0}),
-      db.rpc("admin_has_permission",{p_permission:"manage_members"})
+      db.rpc("admin_has_permission",{p_permission:"manage_members"}),
+      db.rpc("admin_get_my_role")
     ]);
     if(m.error) throw m.error; if(r.error) throw r.error; if(a.error) throw a.error;
     canManageMembers=!permission.error && permission.data===true;
+    isOwner=!roleResult.error && Array.isArray(roleResult.data) && roleResult.data[0]?.role==="owner";
     members=(m.data||[]).map(x=>Object.assign({},x,{visits:Number(x.visits)||0,cycle_number:Number(x.cycle_number)||1,rewards_available:Number(x.rewards_available)||0,is_active:x.is_active!==false}));
     profilePhotoUrls={};
     const photoPaths=members.filter(x=>x.photo_path).map(x=>x.photo_path);
@@ -448,9 +450,11 @@
       const visitActions=active
         ? '<button class="small-action" data-action="add" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+' title="Mark one waiting reward as given">'+(ready?(m.rewards_available>1?"Give reward ("+m.rewards_available+")":"Give reward"):"Give reward")+'</button><button class="small-action copy-member-code" data-action="copy-qr" data-id="'+m.id+'" title="Copy QR code for manual check-in">Copy QR</button>'
         : '';
-      const statusAction=canManageMembers
+      const statusAction=(canManageMembers
         ? '<button class="small-action '+(active?"remove-member-action":"restore-member-action")+'" data-action="'+(active?"remove":"restore")+'" data-id="'+m.id+'">'+(active?"Remove member":"Restore member")+'</button>'
-        : '';
+        : '')+(isOwner
+        ? '<button class="small-action permanent-delete-action" data-action="delete-permanent" data-id="'+m.id+'" title="Permanently delete this member and all linked records">Delete forever</button>'
+        : '');
       return '<tr class="'+(active?"":"archived-member-row")+'"><td><div class="person-cell"><button class="person-avatar profile-photo-button" type="button" data-action="photo" data-id="'+m.id+'" aria-label="'+(photo?"Change":"Add")+' profile photo for '+esc(m.full_name||"member")+'" title="'+(photo?"Change member photo":"Add member photo")+'">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'<span class="profile-photo-initials">'+esc(initials(m.full_name))+'</span>')+'<span class="profile-photo-camera" aria-hidden="true">＋</span></button><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+(active?"":" · Archived")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+statusClass+'">'+statusLabel+'</span></td><td><div class="action-buttons">'+visitActions+'<button class="small-action" data-action="history" data-id="'+m.id+'">History</button>'+statusAction+'</div></td></tr>';
     }).join("");
     $("#emptyMembers").classList.toggle("hidden",filtered.length!==0);
@@ -471,6 +475,80 @@
     renderRows($("#memberSearch").value||"");
     toast(active?"Member restored to the active loyalty list.":"Member removed from the active list. History was preserved.");
   }
+  async function permanentlyDeleteMember(id) {
+    if(!isOwner)return toast("Only the clinic owner can permanently delete a member.");
+    const member=members.find(item=>item.id===id);
+    if(!member)return toast("Member record not found.");
+    const exactName=String(member.full_name||"").trim();
+    const typed=window.prompt(
+      "PERMANENT DELETE\n\nThis permanently removes "+exactName+"'s customer login, profile, loyalty card, QR code, visits, rewards, notifications and appointment requests. This cannot be undone.\n\nTo continue, type the member's exact name:"
+    );
+    if(typed===null)return;
+    if(typed.trim()!==exactName)return toast("The name did not match. Nothing was deleted.");
+    if(!window.confirm("FINAL CONFIRMATION\n\nPermanently delete "+exactName+" and all linked loyalty records? This cannot be undone."))return;
+
+    const rowButton=$("#adminMemberRows [data-action='delete-permanent'][data-id='"+id+"']");
+    if(rowButton){rowButton.disabled=true;rowButton.textContent="Deleting…";}
+    try {
+      const {data,error}=await db.functions.invoke("permanently-delete-loyalty-member",{body:{customer_id:id}});
+      if(error) {
+        const detail=String(error.message||"");
+        throw new Error(detail.includes("403")?"Only the clinic owner can permanently delete members.":detail||"Permanent deletion failed.");
+      }
+      if(!data||data.deleted!==true) {
+        const messages={
+          OWNER_ONLY:"Only the clinic owner can permanently delete members.",
+          STAFF_ACCOUNT_PROTECTED:"Staff and admin accounts cannot be deleted from the customer directory.",
+          MEMBER_NOT_FOUND:"This member record was not found.",
+          CANNOT_DELETE_SELF:"You cannot permanently delete your own admin account."
+        };
+        throw new Error(messages[data?.code]||"The account could not be permanently deleted. No completion was confirmed.");
+      }
+      await loadAdmin();
+      toast((data.member_name||exactName)+" and all linked loyalty records were permanently deleted.");
+    } catch(error) {
+      console.error("Permanent member deletion failed:",error);
+      toast(error.message||"Permanent deletion failed. Please try again.");
+      if(rowButton){rowButton.disabled=false;rowButton.textContent="Delete forever";}
+    }
+  }
+
+  function openAdminProfileEditor() {
+    const input=$("#adminDisplayNameInput");
+    if(!input)return;
+    input.value=String(report.staff_name||$("#adminName").textContent||"").trim();
+    $("#adminProfileMessage").textContent="";
+    $("#adminProfileModal").classList.remove("hidden");
+    input.focus();
+    input.select();
+  }
+  function closeAdminProfileEditor() {
+    $("#adminProfileModal").classList.add("hidden");
+  }
+  async function saveAdminDisplayName(event) {
+    event.preventDefault();
+    const input=$("#adminDisplayNameInput");
+    const button=$("#saveAdminDisplayNameButton");
+    const name=String(input.value||"").trim().replace(/\\s+/g," ");
+    if(name.length<2)return $("#adminProfileMessage").textContent="Please enter at least 2 characters.";
+    if(name.length>60)return $("#adminProfileMessage").textContent="Please use 60 characters or fewer.";
+    button.disabled=true;button.textContent="SAVING…";
+    try {
+      const {data,error}=await db.rpc("admin_update_my_display_name",{p_display_name:name});
+      if(error)throw error;
+      const savedName=String(data||name);
+      report.staff_name=savedName;
+      $("#adminName").textContent=savedName;
+      closeAdminProfileEditor();
+      toast("Your admin display name has been updated.");
+    } catch(error) {
+      console.error("Admin display name update failed:",error);
+      $("#adminProfileMessage").textContent=error.message||"Your display name could not be updated.";
+    } finally {
+      button.disabled=false;button.textContent="SAVE NAME";
+    }
+  }
+
   function csvCell(value) {
     let text=String(value==null?"":value);
     const unsafePrefixes="=+-@"+String.fromCharCode(9,13);
@@ -889,7 +967,7 @@
         }
       }
     });
-    $("#logoutButton").addEventListener("click",logout);$("#saveQrButton").addEventListener("click",saveQr);$("#copyQrCodeButton").addEventListener("click",copyOwnQrCode);
+    $("#logoutButton").addEventListener("click",logout);$("#saveQrButton").addEventListener("click",saveQr);$("#editAdminNameButton").addEventListener("click",openAdminProfileEditor);$("#adminProfileForm").addEventListener("submit",saveAdminDisplayName);$("#adminProfileModal").addEventListener("click",e=>{if(e.target.closest("[data-close-admin-profile]"))closeAdminProfileEditor();});$("#copyQrCodeButton").addEventListener("click",copyOwnQrCode);
     const openOwnPhotoPicker=()=>$("#ownProfilePhotoInput").click();
     $("#memberPhotoButton").addEventListener("click",openOwnPhotoPicker);
     $("#changeMemberProfilePhoto").addEventListener("click",openOwnPhotoPicker);
@@ -906,12 +984,12 @@
     document.querySelectorAll("[data-admin-jump]").forEach(button=>button.addEventListener("click",()=>{const target=$(button.dataset.adminJump);if(target)target.scrollIntoView({behavior:"smooth",block:"start"});}));
     $("#activitySearch").addEventListener("input",e=>renderMembershipLog(e.target.value));
     $("#loadMoreActivityButton").addEventListener("click",loadMoreMembershipActivity);
-    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="photo")chooseMemberPhoto(id);if(a==="add")await addVisit(id);if(a==="missed")openMissedVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);if(a==="remove")await setMemberActive(id,false);if(a==="restore")await setMemberActive(id,true);if(a==="copy-qr")await copyMemberQrCode(id);});
+    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="photo")chooseMemberPhoto(id);if(a==="add")await addVisit(id);if(a==="missed")openMissedVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);if(a==="remove")await setMemberActive(id,false);if(a==="restore")await setMemberActive(id,true);if(a==="copy-qr")await copyMemberQrCode(id);if(a==="delete-permanent")await permanentlyDeleteMember(id);});
     $("#memberProfilePhotoInput").addEventListener("change",uploadMemberPhoto);
     $("#missedVisitForm").addEventListener("submit",saveMissedVisit);
     $("#missedVisitModal").addEventListener("click",e=>{if(e.target.closest("[data-close-missed-visit]"))closeMissedVisit();});
     $("#historyModal").addEventListener("click",e=>{if(e.target.closest("[data-close-history]"))$("#historyModal").classList.add("hidden");});
-    document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("#historyModal").classList.add("hidden");closeMissedVisit();}});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("#historyModal").classList.add("hidden");closeMissedVisit();closeAdminProfileEditor();}});
   }
   async function start() {
     $("#year").textContent=new Date().getFullYear();setPill();connectEvents();setMode("memberLogin");
