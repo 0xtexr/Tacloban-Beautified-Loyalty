@@ -496,7 +496,7 @@
       ["Name","Email","Phone","Address","Birthday","Status","Visits on current card","Card cycle","Rewards waiting","Registered"],
       ...rows.map(m=>[m.full_name,m.email,m.phone,m.address,m.birthday,m.is_active===false?"Archived":"Active",m.visits,m.cycle_number,m.rewards_available,m.created_at])
     ];
-    const csv="\\uFEFF"+data.map(row=>row.map(csvCell).join(",")).join("\\r\\n");
+    const csv="\uFEFF"+data.map(row=>row.map(csvCell).join(",")).join("\r\n");
     const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
     const url=URL.createObjectURL(blob);
     const link=document.createElement("a");
