@@ -9,6 +9,7 @@
   const db = ready ? window.supabase.createClient(window.BEAUTIFIED_SUPABASE_URL, window.BEAUTIFIED_SUPABASE_ANON_KEY) : null;
   let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, missedVisitMemberId = null, selectedPhotoMemberId = null, profilePhotoUrls = {}, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
 
+  let canManageMembers = false;
   let qrRenderSequence = 0;
   const libraryPromises = Object.create(null);
 
@@ -257,7 +258,20 @@
       if(res.session && res.user){
         pendingConfirmationEmail = "";
         user={id:res.user.id,email:res.user.email,role:"member"};
-        await loadMember();showDash("member");
+        const welcomeEmailJob = db.functions.invoke("send-registration-welcome", { body: {} });
+        await loadMember();
+        showDash("member");
+        welcomeEmailJob.then(({data:mailData,error:mailError}) => {
+          if(mailError || !mailData?.sent) {
+            console.warn("Welcome email was not sent:", mailError || mailData);
+            toast("Your account is ready. Welcome email setup still needs to be connected.");
+          } else {
+            toast("Welcome! Your registration email has been sent.");
+          }
+        }).catch(error => {
+          console.warn("Welcome email request failed:", error);
+          toast("Your account is ready. The welcome email could not be sent yet.");
+        });
       } else {
         pendingConfirmationEmail = email;
         $("#resendConfirmationButton")?.removeAttribute("hidden");
@@ -284,12 +298,17 @@
   }
   async function loadMember() {
     const [p,c,l,n]=await Promise.all([
-      db.from("profiles").select("id,full_name,email,phone,birthday,qr_token,created_at,photo_path").eq("id",user.id).single(),
+      db.from("profiles").select("id,full_name,email,phone,birthday,qr_token,created_at,photo_path,is_active").eq("id",user.id).single(),
       db.from("loyalty_cards").select("visits,cycle_number,rewards_available,updated_at").eq("customer_id",user.id).single(),
       db.from("visit_logs").select("id,action,visit_number,notes,staff_name,created_at,visit_date").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(8),
       db.from("member_notifications").select("id,title,message,created_at,read_at").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(8)
     ]);
     for(const x of [p,c,l,n]) if(x.error) throw x.error;
+    if(p.data.is_active === false) {
+      await db.auth.signOut();
+      user = null;
+      throw new Error("This loyalty account is inactive. Please contact Tacloban Beautified for assistance.");
+    }
     let ownPhotoUrl="";
     if(p.data.photo_path){
       const {data:photoData,error:photoError}=await db.storage.from("member-profile-photos").createSignedUrl(p.data.photo_path,3600);
@@ -361,13 +380,15 @@
   async function markRead() { const {error}=await db.rpc("customer_mark_notifications_read");if(error)return toast(error.message);await loadMember();toast("Your notifications are marked as read."); }
 
   async function loadAdmin() {
-    const [m,r,a]=await Promise.all([
+    const [m,r,a,permission]=await Promise.all([
       db.rpc("admin_list_members_v2"),
       db.rpc("admin_dashboard_report"),
-      db.rpc("admin_list_membership_activity",{p_limit:100,p_offset:0})
+      db.rpc("admin_list_membership_activity",{p_limit:100,p_offset:0}),
+      db.rpc("admin_has_permission",{p_permission:"manage_members"})
     ]);
     if(m.error) throw m.error; if(r.error) throw r.error; if(a.error) throw a.error;
-    members=(m.data||[]).map(x=>Object.assign({},x,{visits:Number(x.visits)||0,cycle_number:Number(x.cycle_number)||1,rewards_available:Number(x.rewards_available)||0}));
+    canManageMembers=!permission.error && permission.data===true;
+    members=(m.data||[]).map(x=>Object.assign({},x,{visits:Number(x.visits)||0,cycle_number:Number(x.cycle_number)||1,rewards_available:Number(x.rewards_available)||0,is_active:x.is_active!==false}));
     profilePhotoUrls={};
     const photoPaths=members.filter(x=>x.photo_path).map(x=>x.photo_path);
     if(photoPaths.length){
@@ -386,7 +407,7 @@
     $("#adminName").textContent=report.staff_name||"Clinic Team"; renderAdmin();
   }
   function renderAdmin() {
-    $("#statMembers").textContent=members.length;
+    $("#statMembers").textContent=members.filter(m=>m.is_active!==false).length;
     $("#statVisits").textContent=members.reduce((s,m)=>s+Math.min(MAX,m.visits),0);
     $("#statRewards").textContent=members.filter(m=>m.visits===MAX).length;
     $("#statRedeemed").textContent=Number(report.total_redemptions)||0;
@@ -401,14 +422,45 @@
   }
   function renderRows(term) {
     const q=String(term||"").toLowerCase();
-    const filtered=members.filter(m=>[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q)));
+    const status=$("#memberStatusFilter")?.value||"active";
+    const filtered=members.filter(m=>{
+      const active=m.is_active!==false;
+      const statusMatch=status==="all"||(status==="archived"?!active:active);
+      const searchMatch=[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q));
+      return statusMatch&&searchMatch;
+    });
     $("#adminMemberRows").innerHTML=filtered.map(m=>{
-      const ready=Number(m.rewards_available)>0, stamps=Array.from({length:MAX},(_,i)=>'<i class="'+(i<m.visits?"on":"")+'"></i>').join("");
+      const active=m.is_active!==false;
+      const ready=Number(m.rewards_available)>0;
+      const stamps=Array.from({length:MAX},(_,i)=>'<i class="'+(i<m.visits?"on":"")+'"></i>').join("");
       const photo=profilePhotoUrls[m.id];
-      return '<tr><td><div class="person-cell"><button class="person-avatar profile-photo-button" type="button" data-action="photo" data-id="'+m.id+'" aria-label="'+(photo?"Change":"Add")+' profile photo for '+esc(m.full_name||"member")+'" title="'+(photo?"Change member photo":"Add member photo")+'">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'<span class="profile-photo-initials">'+esc(initials(m.full_name))+'</span>')+'<span class="profile-photo-camera" aria-hidden="true">＋</span></button><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+(ready?" ready":"")+'">'+(ready?"REWARD READY":(MAX-m.visits)+" TO GO")+'</span></td><td><div class="action-buttons"><button class="small-action" data-action="add" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+' title="Mark one waiting reward as given">'+(ready?(m.rewards_available>1?"Give reward ("+m.rewards_available+")":"Give reward"):"Give reward")+'</button><button class="small-action" data-action="history" data-id="'+m.id+'">History</button></div></td></tr>';
+      const statusLabel=!active?"ARCHIVED":ready?"REWARD READY":(MAX-m.visits)+" TO GO";
+      const statusClass=!active?" archived":ready?" ready":"";
+      const visitActions=active
+        ? '<button class="small-action" data-action="add" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+' title="Mark one waiting reward as given">'+(ready?(m.rewards_available>1?"Give reward ("+m.rewards_available+")":"Give reward"):"Give reward")+'</button>'
+        : '';
+      const statusAction=canManageMembers
+        ? '<button class="small-action '+(active?"remove-member-action":"restore-member-action")+'" data-action="'+(active?"remove":"restore")+'" data-id="'+m.id+'">'+(active?"Remove member":"Restore member")+'</button>'
+        : '';
+      return '<tr class="'+(active?"":"archived-member-row")+'"><td><div class="person-cell"><button class="person-avatar profile-photo-button" type="button" data-action="photo" data-id="'+m.id+'" aria-label="'+(photo?"Change":"Add")+' profile photo for '+esc(m.full_name||"member")+'" title="'+(photo?"Change member photo":"Add member photo")+'">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'<span class="profile-photo-initials">'+esc(initials(m.full_name))+'</span>')+'<span class="profile-photo-camera" aria-hidden="true">＋</span></button><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+(active?"":" · Archived")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+statusClass+'">'+statusLabel+'</span></td><td><div class="action-buttons">'+visitActions+'<button class="small-action" data-action="history" data-id="'+m.id+'">History</button>'+statusAction+'</div></td></tr>';
     }).join("");
     $("#emptyMembers").classList.toggle("hidden",filtered.length!==0);
     $("#adminMemberRows").closest("table").classList.toggle("hidden",filtered.length===0);
+  }
+  async function setMemberActive(id,active) {
+    if(!canManageMembers)return toast("You do not have permission to manage member accounts.");
+    const member=members.find(item=>item.id===id);
+    if(!member)return;
+    const prompt=active
+      ? "Restore "+member.full_name+" to the active loyalty list? Their existing visit history will be kept."
+      : "Remove "+member.full_name+" from the active loyalty list? Their account and all visit/reward history will be kept and can be restored later.";
+    if(!confirm(prompt))return;
+    const {error}=await db.rpc("admin_set_member_active",{p_customer_id:id,p_active:active});
+    if(error)return toast(error.message||"The member status could not be changed.");
+    await loadAdmin();
+    $("#memberStatusFilter").value=active?"active":"archived";
+    renderRows($("#memberSearch").value||"");
+    toast(active?"Member restored to the active loyalty list.":"Member removed from the active list. History was preserved.");
   }
   function renderMembershipLog(term) {
     const q=String(term||"").toLowerCase();
@@ -762,9 +814,10 @@
     $("#manualQrForm").addEventListener("submit",async e=>{e.preventDefault();await stopScanner();await lookup($("#manualQrInput").value);});
     $("#scanResult").addEventListener("click",async e=>{if(e.target.closest("[data-scan-checkin]"))await confirmScanned();if(e.target.closest("[data-scan-reset]")){scanned=null;$("#manualQrInput").value="";$("#scanResult").classList.add("hidden");}});
     $("#memberSearch").addEventListener("input",e=>renderRows(e.target.value));
+    $("#memberStatusFilter").addEventListener("change",()=>renderRows($("#memberSearch").value||""));
     $("#activitySearch").addEventListener("input",e=>renderMembershipLog(e.target.value));
     $("#loadMoreActivityButton").addEventListener("click",loadMoreMembershipActivity);
-    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="photo")chooseMemberPhoto(id);if(a==="add")await addVisit(id);if(a==="missed")openMissedVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);});
+    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="photo")chooseMemberPhoto(id);if(a==="add")await addVisit(id);if(a==="missed")openMissedVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);if(a==="remove")await setMemberActive(id,false);if(a==="restore")await setMemberActive(id,true);});
     $("#memberProfilePhotoInput").addEventListener("change",uploadMemberPhoto);
     $("#missedVisitForm").addEventListener("submit",saveMissedVisit);
     $("#missedVisitModal").addEventListener("click",e=>{if(e.target.closest("[data-close-missed-visit]"))closeMissedVisit();});
@@ -787,7 +840,7 @@
     const sessionUser=data.session.user,{data:isAdmin,error}=await db.rpc("is_admin");if(error)return;
     user={id:sessionUser.id,email:sessionUser.email,role:isAdmin===true?"admin":"member"};
     try{if(user.role==="admin")await loadAdmin();else await loadMember();showDash(user.role);}
-    catch(e){console.error(e);await db.auth.signOut();showAuth();message("We could not load your account. Check your database setup and try again.","error");}
+    catch(e){console.error(e);await db.auth.signOut();showAuth();message(e.message||"We could not load your account. Check your database setup and try again.","error");}
   }
   document.addEventListener("DOMContentLoaded",start);
 })();

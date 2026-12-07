@@ -343,3 +343,45 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 @media (max-width: 390px) {
   .brand-logo { width: 96px; max-height: 86px; }
 }
+
+
+/* Active / archived member controls */
+.member-directory-tools { gap: 8px; }
+.member-status-filter {
+  min-width: 170px;
+  min-height: 38px;
+  border: 1px solid #eadfdd;
+  border-radius: 7px;
+  padding: 0 30px 0 11px;
+  background: #fffdfc;
+  color: #786c70;
+  font: 600 10px var(--sans);
+  outline: 0;
+}
+.member-status-filter:focus { border-color: #c88b93; box-shadow: 0 0 0 3px #f8eded; }
+.action-buttons { display: flex; flex-wrap: wrap; gap: 5px; }
+.small-action.remove-member-action {
+  border-color: #efd6d6;
+  background: #fff7f6;
+  color: #9b5e65;
+}
+.small-action.remove-member-action:hover { background: #fcebea; }
+.small-action.restore-member-action {
+  border-color: #d7e7dc;
+  background: #f4faf6;
+  color: #537d62;
+}
+.small-action.restore-member-action:hover { background: #eaf5ed; }
+.status-pill.archived {
+  border-color: #e7dedb;
+  background: #f4f0ee;
+  color: #867b78;
+}
+.archived-member-row { background: #fcfaf9 !important; }
+@media (max-width: 680px) {
+  .member-directory-tools { justify-items: stretch; }
+  .member-status-filter { width: 100%; min-height: 43px; font-size: 12px; }
+  .action-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .small-action.remove-member-action,
+  .small-action.restore-member-action { font-weight: 700; }
+}
