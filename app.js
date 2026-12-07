@@ -404,7 +404,7 @@
     membershipActivity=a.data||[];
     activityOffset=membershipActivity.length;
     activityHasMore=membershipActivity.length===100;
-    $("#adminName").textContent=report.staff_name||"Clinic Team"; renderAdmin();
+    $("#adminName").textContent=report.staff_name||"Clinic Team"; renderAdmin(); if($("#adminLastUpdated"))$("#adminLastUpdated").textContent="Updated "+dateTime(new Date().toISOString());
   }
   function renderAdmin() {
     const activeMembers=members.filter(m=>m.is_active!==false);
@@ -430,6 +430,14 @@
       const searchMatch=[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q));
       return statusMatch&&searchMatch;
     });
+    const sortBy=$("#memberSortBy")?.value||"newest";
+    filtered.sort((a,b)=>{
+      if(sortBy==="name")return String(a.full_name||"").localeCompare(String(b.full_name||""),"en");
+      if(sortBy==="visits")return Number(b.visits||0)-Number(a.visits||0)||String(a.full_name||"").localeCompare(String(b.full_name||""),"en");
+      if(sortBy==="rewards")return Number(b.rewards_available||0)-Number(a.rewards_available||0)||String(a.full_name||"").localeCompare(String(b.full_name||""),"en");
+      return new Date(b.created_at||0)-new Date(a.created_at||0);
+    });
+    $("#memberDirectoryCount").textContent=filtered.length+" "+(filtered.length===1?"member":"members");
     $("#adminMemberRows").innerHTML=filtered.map(m=>{
       const active=m.is_active!==false;
       const ready=Number(m.rewards_available)>0;
@@ -438,7 +446,7 @@
       const statusLabel=!active?"ARCHIVED":ready?"REWARD READY":(MAX-m.visits)+" TO GO";
       const statusClass=!active?" archived":ready?" ready":"";
       const visitActions=active
-        ? '<button class="small-action" data-action="add" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+' title="Mark one waiting reward as given">'+(ready?(m.rewards_available>1?"Give reward ("+m.rewards_available+")":"Give reward"):"Give reward")+'</button>'
+        ? '<button class="small-action" data-action="add" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+'>+ Add visit</button><button class="small-action missed-visit-action" data-action="missed" data-id="'+m.id+'" '+(m.visits>=MAX?"disabled":"")+' title="Record a missed visit for an earlier date">Missed visit</button><button class="small-action redeem" data-action="redeem" data-id="'+m.id+'" '+(!ready?"disabled":"")+' title="Mark one waiting reward as given">'+(ready?(m.rewards_available>1?"Give reward ("+m.rewards_available+")":"Give reward"):"Give reward")+'</button><button class="small-action copy-member-code" data-action="copy-qr" data-id="'+m.id+'" title="Copy QR code for manual check-in">Copy QR</button>'
         : '';
       const statusAction=canManageMembers
         ? '<button class="small-action '+(active?"remove-member-action":"restore-member-action")+'" data-action="'+(active?"remove":"restore")+'" data-id="'+m.id+'">'+(active?"Remove member":"Restore member")+'</button>'
@@ -463,6 +471,81 @@
     renderRows($("#memberSearch").value||"");
     toast(active?"Member restored to the active loyalty list.":"Member removed from the active list. History was preserved.");
   }
+  function csvCell(value) {
+    let text=String(value==null?"":value);
+    if(/^[=+@\\-\\t\\r]/.test(text))text="'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+  }
+  function downloadMemberCsv() {
+    const q=String($("#memberSearch").value||"").toLowerCase();
+    const status=$("#memberStatusFilter").value||"active";
+    const rows=members.filter(m=>{
+      const active=m.is_active!==false;
+      const statusMatch=status==="all"||(status==="archived"?!active:active);
+      return statusMatch&&[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q));
+    });
+    const sortBy=$("#memberSortBy").value||"newest";
+    rows.sort((a,b)=>{
+      if(sortBy==="name")return String(a.full_name||"").localeCompare(String(b.full_name||""),"en");
+      if(sortBy==="visits")return Number(b.visits||0)-Number(a.visits||0);
+      if(sortBy==="rewards")return Number(b.rewards_available||0)-Number(a.rewards_available||0);
+      return new Date(b.created_at||0)-new Date(a.created_at||0);
+    });
+    const data=[
+      ["Name","Email","Phone","Address","Birthday","Status","Visits on current card","Card cycle","Rewards waiting","Registered"],
+      ...rows.map(m=>[m.full_name,m.email,m.phone,m.address,m.birthday,m.is_active===false?"Archived":"Active",m.visits,m.cycle_number,m.rewards_available,m.created_at])
+    ];
+    const csv="\\uFEFF"+data.map(row=>row.map(csvCell).join(",")).join("\\r\\n");
+    const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="Tacloban-Beautified-Members-"+manilaToday()+".csv";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    toast("Exported "+rows.length+" member records.");
+  }
+  async function copyTextToClipboard(value,successMessage) {
+    try {
+      if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(value);
+      else {
+        const field=document.createElement("textarea");
+        field.value=value;field.style.position="fixed";field.style.opacity="0";
+        document.body.appendChild(field);field.select();
+        const copied=document.execCommand("copy");field.remove();
+        if(!copied)throw new Error("Copy was blocked by this browser.");
+      }
+      toast(successMessage);
+    } catch(error) {
+      console.warn("Clipboard action failed:",error);
+      toast("Copy was blocked. Please select and copy the code manually.");
+    }
+  }
+  async function copyMemberQrCode(id) {
+    const member=members.find(m=>m.id===id);
+    if(!member||member.is_active===false)return toast("Only active members can be checked in.");
+    const token=String(member.qr_token||"").trim();
+    if(!token)return toast("This member does not have a QR code.");
+    await copyTextToClipboard("TBLOYALTY:"+token,"Member QR text copied for manual check-in.");
+  }
+  async function copyOwnQrCode() {
+    const code=String($("#memberQrCode").textContent||"").trim();
+    if(!code.startsWith("TBLOYALTY:"))return toast("Your secure QR code is still loading.");
+    await copyTextToClipboard(code,"Your loyalty QR text has been copied.");
+  }
+  async function refreshAdminDashboard() {
+    const button=$("#refreshAdminButton");
+    if(button){button.disabled=true;button.classList.add("is-refreshing");button.textContent="Refreshing…";}
+    try {
+      await loadAdmin();
+      toast("Dashboard refreshed with the latest member records.");
+    } catch(error) {
+      console.error("Dashboard refresh failed:",error);
+      toast("Could not refresh the dashboard. Please try again.");
+    } finally {
+      if(button){button.disabled=false;button.classList.remove("is-refreshing");button.innerHTML='<span aria-hidden="true">↻</span> Refresh';}
+    }
+  }
+
   function renderMembershipLog(term) {
     const q=String(term||"").toLowerCase();
     const rows=membershipActivity.filter(x=>[x.customer_name,x.customer_phone,x.customer_email,x.staff_name,x.action,x.notes].some(v=>String(v||"").toLowerCase().includes(q)));
@@ -805,7 +888,7 @@
         }
       }
     });
-    $("#logoutButton").addEventListener("click",logout);$("#saveQrButton").addEventListener("click",saveQr);
+    $("#logoutButton").addEventListener("click",logout);$("#saveQrButton").addEventListener("click",saveQr);$("#copyQrCodeButton").addEventListener("click",copyOwnQrCode);
     const openOwnPhotoPicker=()=>$("#ownProfilePhotoInput").click();
     $("#memberPhotoButton").addEventListener("click",openOwnPhotoPicker);
     $("#changeMemberProfilePhoto").addEventListener("click",openOwnPhotoPicker);
@@ -816,9 +899,13 @@
     $("#scanResult").addEventListener("click",async e=>{if(e.target.closest("[data-scan-checkin]"))await confirmScanned();if(e.target.closest("[data-scan-reset]")){scanned=null;$("#manualQrInput").value="";$("#scanResult").classList.add("hidden");}});
     $("#memberSearch").addEventListener("input",e=>renderRows(e.target.value));
     $("#memberStatusFilter").addEventListener("change",()=>renderRows($("#memberSearch").value||""));
+    $("#memberSortBy").addEventListener("change",()=>renderRows($("#memberSearch").value||""));
+    $("#exportMembersButton").addEventListener("click",downloadMemberCsv);
+    $("#refreshAdminButton").addEventListener("click",refreshAdminDashboard);
+    document.querySelectorAll("[data-admin-jump]").forEach(button=>button.addEventListener("click",()=>{const target=$(button.dataset.adminJump);if(target)target.scrollIntoView({behavior:"smooth",block:"start"});}));
     $("#activitySearch").addEventListener("input",e=>renderMembershipLog(e.target.value));
     $("#loadMoreActivityButton").addEventListener("click",loadMoreMembershipActivity);
-    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="photo")chooseMemberPhoto(id);if(a==="add")await addVisit(id);if(a==="missed")openMissedVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);if(a==="remove")await setMemberActive(id,false);if(a==="restore")await setMemberActive(id,true);});
+    $("#adminMemberRows").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==="photo")chooseMemberPhoto(id);if(a==="add")await addVisit(id);if(a==="missed")openMissedVisit(id);if(a==="redeem")await redeem(id);if(a==="history")await history(id);if(a==="remove")await setMemberActive(id,false);if(a==="restore")await setMemberActive(id,true);if(a==="copy-qr")await copyMemberQrCode(id);});
     $("#memberProfilePhotoInput").addEventListener("change",uploadMemberPhoto);
     $("#missedVisitForm").addEventListener("submit",saveMissedVisit);
     $("#missedVisitModal").addEventListener("click",e=>{if(e.target.closest("[data-close-missed-visit]"))closeMissedVisit();});
