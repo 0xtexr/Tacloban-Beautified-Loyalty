@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261207-memberops1" />
+  <link rel="stylesheet" href="styles.css?v=20261207-premium1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" referrerpolicy="no-referrer"></script>
   <script src="config.js"></script>
-  <script defer src="app.js?v=20261207-memberops1"></script>
+  <script defer src="app.js?v=20261207-premium1"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -103,7 +103,7 @@
             <p class="muted small">Show this QR code to our clinic team whenever you visit. They will scan it to add your stamp.</p>
             <div class="member-qr-frame"><div id="memberQr" aria-label="Your unique loyalty QR code"></div></div>
             <code class="qr-code-text" id="memberQrCode">Preparing your secure code…</code>
-            <button class="qr-save-button" id="saveQrButton" type="button">↓ Save my QR code</button>
+            <div class="qr-actions"><button class="qr-save-button" id="saveQrButton" type="button">↓ Save my QR code</button><button class="qr-copy-button" id="copyQrCodeButton" type="button">Copy QR text</button></div>
             <p class="qr-note">Keep this code private. Clinic staff will use it to find your loyalty account.</p>
           </div>
           <div class="info-panel"><span class="mini-kicker">YOUR ACCOUNT</span><h3>Member details</h3><div class="info-line"><span>Name</span><b id="detailName">—</b></div><div class="info-line"><span>Email</span><b id="detailEmail">—</b></div><div class="info-line"><span>Mobile</span><b id="detailPhone">—</b></div><div class="info-line"><span>Birthday</span><b id="detailBirthday">—</b></div><div class="info-line"><span>Member since</span><b id="detailSince">—</b></div></div>
@@ -115,7 +115,7 @@
 
     <section class="dashboard hidden" id="adminDashboard">
       <div class="dashboard-topline admin-topline"><div><span class="mini-kicker">STAFF CONTROL CENTER</span><h1>Welcome to the <em>back office.</em></h1><p class="muted">Manage members, record visits, and redeem completed cards.</p></div><div class="admin-chip"><span class="admin-avatar">✦</span><span><b id="adminName">Clinic Admin</b><small>AUTHORIZED ADMIN</small></span></div></div>
-      <section class="checkin-workspace" aria-labelledby="checkinHeading">
+      <nav class="admin-command-bar" aria-label="Admin shortcuts"><div class="admin-command-links"><button type="button" data-admin-jump="#checkinWorkspace">Check-in</button><button type="button" data-admin-jump="#adminInsights">Insights</button><button type="button" data-admin-jump="#memberDirectory">Members</button><button type="button" data-admin-jump="#activityLog">Activity</button></div><div class="admin-command-meta"><span id="adminLastUpdated">Loading dashboard…</span><button class="admin-refresh-button" id="refreshAdminButton" type="button"><span aria-hidden="true">↻</span> Refresh</button></div></nav><section class="checkin-workspace" id="checkinWorkspace" aria-labelledby="checkinHeading">
         <div class="checkin-intro"><span class="checkin-icon">▦</span><div><span class="mini-kicker">FAST CLINIC CHECK-IN</span><h2 id="checkinHeading">Scan a member's QR code</h2><p class="muted small">Point your phone camera at the member's personal loyalty QR. Review the account, then confirm the visit.</p></div></div>
         <div class="checkin-controls"><button class="scan-button" id="startScannerButton" type="button"><span>▦</span> Scan with camera</button><button class="scan-stop-button hidden" id="stopScannerButton" type="button">Stop camera</button></div>
         <div class="scanner-frame hidden" id="scannerFrame"><div id="qrReader"></div><p class="scanner-help">Allow camera access when your browser asks. Use a secure HTTPS website for camera scanning.</p></div>
@@ -128,19 +128,19 @@
         <div class="stat-card"><span class="stat-icon">🎀</span><span class="stat-label">REWARDS READY</span><strong id="statRewards">0</strong><small>Six visits completed</small></div>
         <div class="stat-card"><span class="stat-icon">♡</span><span class="stat-label">REWARDS REDEEMED</span><strong id="statRedeemed">0</strong><small>All-time redemptions</small></div>
       </div>
-      <section class="admin-insights" aria-label="Clinic loyalty reports">
+      <section class="admin-insights" id="adminInsights" aria-label="Clinic loyalty reports">
         <article class="report-card report-daily"><div class="report-kicker">TODAY'S REPORT</div><h3>Check-ins today</h3><strong id="reportTodayCheckins">0</strong><p>Confirmed eligible clinic visits today, Manila time</p></article>
         <article class="report-card report-monthly"><div class="report-card-heading"><div><div class="report-kicker">PERFORMANCE</div><h3>Visits by month</h3></div><span class="report-tag">LAST 6 MONTHS</span></div><div id="monthlyVisitsChart" class="monthly-chart"><p class="muted small">Monthly visits will appear here.</p></div></article>
         <article class="report-card report-birthdays"><div class="report-card-heading"><div><div class="report-kicker">MEMBER CARE</div><h3>Birthdays this month</h3></div><span class="report-spark">✧</span></div><div id="birthdayList" class="report-list"><p class="muted small">No birthdays recorded for this month.</p></div></article>
         <article class="report-card report-leaderboard"><div class="report-card-heading"><div><div class="report-kicker">LOYALTY CLUB</div><h3>Top members</h3></div><span class="report-spark">✦</span></div><div id="loyaltyLeaderboard" class="report-list"><p class="muted small">Member rankings will appear here.</p></div></article>
         <article class="report-card report-activity"><div class="report-card-heading"><div><div class="report-kicker">TEAM ACCOUNTABILITY</div><h3>Recent clinic activity</h3></div><span class="report-tag">STAFF TRACKED</span></div><div id="adminRecentActivity" class="activity-list"><p class="muted small">Recent check-ins and redemptions will appear here.</p></div></article>
       </section>
-      <div class="admin-workspace">
-        <div class="workspace-heading"><div><span class="mini-kicker">MEMBER DIRECTORY</span><h2>Your loyalty members</h2><p class="muted small">Select a member to record a visit or redeem their reward.</p></div><div class="member-directory-tools"><div class="search-box"><span>⌕</span><input id="memberSearch" type="search" placeholder="Search name, email, phone or address" aria-label="Search members"></div><select id="memberStatusFilter" class="member-status-filter" aria-label="Filter member status"><option value="active" selected>Active members</option><option value="archived">Archived members</option><option value="all">All members</option></select><span class="photo-guidance">Select a member's photo to add or change it</span></div></div>
+      <div class="admin-workspace" id="memberDirectory">
+        <div class="workspace-heading"><div><span class="mini-kicker">MEMBER DIRECTORY</span><h2>Your loyalty members</h2><p class="muted small">Select a member to record a visit or redeem their reward.</p></div><div class="member-directory-tools"><div class="search-box"><span>⌕</span><input id="memberSearch" type="search" placeholder="Search name, email, phone or address" aria-label="Search members"></div><div class="member-filter-row"><select id="memberStatusFilter" class="member-status-filter" aria-label="Filter member status"><option value="active" selected>Active members</option><option value="archived">Archived members</option><option value="all">All members</option></select><select id="memberSortBy" class="member-status-filter member-sort-filter" aria-label="Sort members"><option value="newest">Newest first</option><option value="name">Name A–Z</option><option value="visits">Most visits</option><option value="rewards">Rewards waiting</option></select></div><span class="photo-guidance">Select a member's photo to add or change it</span></div></div>
         <input id="memberProfilePhotoInput" type="file" accept="image/*" hidden>
-        <div class="member-table-wrap"><table class="member-table"><thead><tr><th>MEMBER</th><th>PHONE NUMBER</th><th>ADDRESS</th><th>BIRTHDAY</th><th>VISITS</th><th>CARD STATUS</th><th class="actions-heading">ACTIONS</th></tr></thead><tbody id="adminMemberRows"></tbody></table><div id="emptyMembers" class="empty-state hidden"><span>♡</span><b>No members found</b><p>Try a different search or register a member.</p></div></div>
+        <div class="member-directory-toolbar"><span class="directory-count" id="memberDirectoryCount">0 members</span><button class="directory-export-button" id="exportMembersButton" type="button">↓ Export CSV</button></div><div class="member-table-wrap"><table class="member-table"><thead><tr><th>MEMBER</th><th>PHONE NUMBER</th><th>ADDRESS</th><th>BIRTHDAY</th><th>VISITS</th><th>CARD STATUS</th><th class="actions-heading">ACTIONS</th></tr></thead><tbody id="adminMemberRows"></tbody></table><div id="emptyMembers" class="empty-state hidden"><span>♡</span><b>No members found</b><p>Try a different search or register a member.</p></div></div>
       </div>
-      <section class="admin-workspace membership-log" aria-labelledby="membershipLogHeading">
+      <section class="admin-workspace membership-log" id="activityLog" aria-labelledby="membershipLogHeading">
         <div class="workspace-heading"><div><span class="mini-kicker">COMPLETE MEMBER HISTORY</span><h2 id="membershipLogHeading">Membership activity log</h2><p class="muted small">Every recorded loyalty visit and reward redemption, with member contact details and the staff account responsible.</p></div><div class="search-box"><span>⌕</span><input id="activitySearch" type="search" placeholder="Search member, phone or staff" aria-label="Search membership activity"></div></div>
         <div class="member-table-wrap"><table class="member-table activity-log-table"><thead><tr><th>VISIT DATE / ENTERED</th><th>MEMBER</th><th>PHONE NUMBER</th><th>ACTIVITY</th><th>HANDLED BY</th></tr></thead><tbody id="membershipActivityRows"></tbody></table><div id="emptyMembershipActivity" class="empty-state hidden"><span>♡</span><b>No membership activity found</b><p>Check-ins and reward redemptions will be listed here.</p></div></div>
         <div class="activity-log-footer"><span class="muted small" id="activityLogCount">Showing recent activity</span><button class="small-action" id="loadMoreActivityButton" type="button">Load older activity</button></div>
