@@ -473,7 +473,8 @@
   }
   function csvCell(value) {
     let text=String(value==null?"":value);
-    if(/^[=+@\\-\\t\\r]/.test(text))text="'"+text;
+    const unsafePrefixes="=+-@"+String.fromCharCode(9,13);
+    if(unsafePrefixes.includes(text.charAt(0)))text=String.fromCharCode(39)+text;
     return '"'+text.replace(/"/g,'""')+'"';
   }
   function downloadMemberCsv() {
