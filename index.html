@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261206-logo1" />
+  <link rel="stylesheet" href="styles.css?v=20261207-memberops1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" referrerpolicy="no-referrer"></script>
   <script src="config.js"></script>
-  <script defer src="app.js?v=20261206-qrfix2"></script>
+  <script defer src="app.js?v=20261207-memberops1"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -136,7 +136,7 @@
         <article class="report-card report-activity"><div class="report-card-heading"><div><div class="report-kicker">TEAM ACCOUNTABILITY</div><h3>Recent clinic activity</h3></div><span class="report-tag">STAFF TRACKED</span></div><div id="adminRecentActivity" class="activity-list"><p class="muted small">Recent check-ins and redemptions will appear here.</p></div></article>
       </section>
       <div class="admin-workspace">
-        <div class="workspace-heading"><div><span class="mini-kicker">MEMBER DIRECTORY</span><h2>Your loyalty members</h2><p class="muted small">Select a member to record a visit or redeem their reward.</p></div><div class="member-directory-tools"><div class="search-box"><span>⌕</span><input id="memberSearch" type="search" placeholder="Search name, email, phone or address" aria-label="Search members"></div><span class="photo-guidance">Select a member's photo to add or change it</span></div></div>
+        <div class="workspace-heading"><div><span class="mini-kicker">MEMBER DIRECTORY</span><h2>Your loyalty members</h2><p class="muted small">Select a member to record a visit or redeem their reward.</p></div><div class="member-directory-tools"><div class="search-box"><span>⌕</span><input id="memberSearch" type="search" placeholder="Search name, email, phone or address" aria-label="Search members"></div><select id="memberStatusFilter" class="member-status-filter" aria-label="Filter member status"><option value="active" selected>Active members</option><option value="archived">Archived members</option><option value="all">All members</option></select><span class="photo-guidance">Select a member's photo to add or change it</span></div></div>
         <input id="memberProfilePhotoInput" type="file" accept="image/*" hidden>
         <div class="member-table-wrap"><table class="member-table"><thead><tr><th>MEMBER</th><th>PHONE NUMBER</th><th>ADDRESS</th><th>BIRTHDAY</th><th>VISITS</th><th>CARD STATUS</th><th class="actions-heading">ACTIONS</th></tr></thead><tbody id="adminMemberRows"></tbody></table><div id="emptyMembers" class="empty-state hidden"><span>♡</span><b>No members found</b><p>Try a different search or register a member.</p></div></div>
       </div>
