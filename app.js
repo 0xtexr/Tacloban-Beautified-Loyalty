@@ -407,9 +407,10 @@
     $("#adminName").textContent=report.staff_name||"Clinic Team"; renderAdmin();
   }
   function renderAdmin() {
-    $("#statMembers").textContent=members.filter(m=>m.is_active!==false).length;
-    $("#statVisits").textContent=members.reduce((s,m)=>s+Math.min(MAX,m.visits),0);
-    $("#statRewards").textContent=members.filter(m=>m.visits===MAX).length;
+    const activeMembers=members.filter(m=>m.is_active!==false);
+    $("#statMembers").textContent=activeMembers.length;
+    $("#statVisits").textContent=activeMembers.reduce((s,m)=>s+Math.min(MAX,m.visits),0);
+    $("#statRewards").textContent=activeMembers.filter(m=>m.rewards_available>0).length;
     $("#statRedeemed").textContent=Number(report.total_redemptions)||0;
     $("#reportTodayCheckins").textContent=Number(report.today_checkins)||0;
     const monthly=report.monthly_visits||[], max=Math.max(1,...monthly.map(x=>Number(x.visits)||0));
