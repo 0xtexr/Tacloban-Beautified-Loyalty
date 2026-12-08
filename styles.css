@@ -520,3 +520,110 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; }
 }
+
+
+/* Refined footer signature and Discord developer credit */
+.site-footer {
+  min-height: 94px;
+  gap: 22px;
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+.footer-signature {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  text-align: center;
+}
+.site-footer .footer-message {
+  margin: 0;
+  color: #9b898c;
+  font: 400 10px/1.5 var(--sans);
+  letter-spacing: .35px;
+}
+.footer-divider {
+  display: inline-block;
+  width: 1px;
+  height: 19px;
+  background: linear-gradient(180deg,transparent,#d7bd91 20%,#d7bd91 80%,transparent);
+}
+.footer-developer {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 5px 11px 5px 12px;
+  border: 1px solid #eadbd8;
+  border-radius: 30px;
+  background: linear-gradient(135deg,#fffaf8,#fffdf9);
+  color: #8b6970;
+  text-decoration: none;
+  box-shadow: 0 3px 12px rgba(119,78,82,.055);
+  transition: border-color .18s ease,background .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.footer-developer:hover {
+  border-color: #d9bd91;
+  background: linear-gradient(135deg,#fff5f2,#fffaf0);
+  color: #84545d;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 17px rgba(119,78,82,.11);
+}
+.footer-developer:focus-visible {
+  outline: 2px solid #c99b73;
+  outline-offset: 3px;
+}
+.footer-developer-label {
+  color: #a18e90;
+  font: 700 7px/1 var(--sans);
+  letter-spacing: 1.35px;
+}
+.footer-developer-name {
+  color: #8b626b;
+  font: 600 11px/1.2 var(--sans);
+  letter-spacing: .25px;
+}
+.footer-discord-mark {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f4e9e5;
+  color: #ad8460;
+  font-size: 11px;
+  transition: background .18s ease,color .18s ease;
+}
+.footer-developer:hover .footer-discord-mark {
+  background: #e9d9d3;
+  color: #875866;
+}
+@media (max-width: 760px) {
+  .site-footer {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    padding: 21px 16px 24px;
+    text-align: center;
+  }
+  .footer-signature {
+    flex: 0 1 auto;
+    gap: 9px;
+    row-gap: 9px;
+  }
+  .site-footer .footer-message {
+    width: 100%;
+    font-size: 10px;
+  }
+  .footer-divider { height: 16px; }
+  .footer-year { order: 3; }
+}
+@media (max-width: 360px) {
+  .footer-signature { column-gap: 7px; }
+  .footer-developer { min-height: 33px; padding: 5px 9px; }
+  .footer-developer-label { font-size: 6px; letter-spacing: 1px; }
+}
