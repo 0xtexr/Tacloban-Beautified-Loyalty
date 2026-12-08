@@ -6,7 +6,21 @@
   const rewardName = window.BEAUTIFIED_REWARD_NAME || "Exclusive Beauty Treat";
   const ready = !!(window.BEAUTIFIED_SUPABASE_URL && window.BEAUTIFIED_SUPABASE_ANON_KEY &&
     window.supabase && typeof window.supabase.createClient === "function");
-  const db = ready ? window.supabase.createClient(window.BEAUTIFIED_SUPABASE_URL, window.BEAUTIFIED_SUPABASE_ANON_KEY) : null;
+  // Keep browser sessions on this device so members do not need to sign in on every visit.
+  // Supabase stores the refresh token in localStorage and refreshes access tokens automatically.
+  const authOptions = {
+    auth: {
+      storage: window.localStorage,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true
+    }
+  };
+  const db = ready ? window.supabase.createClient(
+    window.BEAUTIFIED_SUPABASE_URL,
+    window.BEAUTIFIED_SUPABASE_ANON_KEY,
+    authOptions
+  ) : null;
   let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, missedVisitMemberId = null, selectedPhotoMemberId = null, profilePhotoUrls = {}, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
 
   let canManageMembers = false;
@@ -139,7 +153,7 @@
         '<div class="form-meta">Birthday is required to create your membership. Use a unique password of at least 12 characters; avoid using your birthday or a password used elsewhere.</div>'
       : '<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required maxlength="254"></div>'+
         '<div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>'+
-        '<div class="form-meta">'+(admin?"For authorized clinic staff only.":"Welcome back to your beauty club.")+'</div>';
+        '<div class="form-meta">'+(admin?"For authorized clinic staff only. Log out after using a shared device.":"This browser will remember your sign-in, so you can return to your loyalty card without entering your password every time. Log out on shared devices.")+'</div>';
     $("#authForm").innerHTML=fields+'<button class="primary-button" type="submit" '+(ready?"":"disabled")+'>'+submit+'</button>'+(reg?'<button class="forgot-password resend-confirmation" id="resendConfirmationButton" type="button" '+(pendingConfirmationEmail?'':'hidden')+'>Resend confirmation email</button>':'<button class="forgot-password" id="forgotPasswordButton" type="button">Forgot password?</button>');
     $(".auth-tabs").classList.remove("hidden");
     addPasswordVisibilityControls($("#authForm"));
@@ -275,7 +289,7 @@
       } else {
         pendingConfirmationEmail = email;
         $("#resendConfirmationButton")?.removeAttribute("hidden");
-        message("Your account request was accepted. Check your email for the confirmation link. If it expires, use Resend confirmation email below instead of registering again.", "success");
+        message("Your account has been created. For security, open the confirmation link sent to your email. After you confirm, this website will automatically sign you in and remember this browser for your next visit. You will only need to sign in again if you log out or clear this browser’s saved data.", "success");
       }
     } catch(error) {
       cooldown.failure(error);
