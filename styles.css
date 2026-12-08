@@ -627,3 +627,80 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .footer-developer { min-height: 33px; padding: 5px 9px; }
   .footer-developer-label { font-size: 6px; letter-spacing: 1px; }
 }
+
+
+/* Floating Facebook bug-report / feedback shortcut */
+.feedback-float {
+  position: fixed;
+  right: 22px;
+  bottom: 20px;
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 7px 13px 7px 8px;
+  border: 1px solid #ead8d5;
+  border-radius: 999px;
+  background: rgba(255,252,250,.97);
+  color: #80545d;
+  text-decoration: none;
+  box-shadow: 0 8px 26px rgba(74,43,48,.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.feedback-float:hover {
+  transform: translateY(-2px);
+  border-color: #d6b5ad;
+  background: #fff8f5;
+  box-shadow: 0 11px 30px rgba(74,43,48,.18);
+}
+.feedback-float:focus-visible {
+  outline: 2px solid #bd8990;
+  outline-offset: 3px;
+}
+.feedback-float-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f7e9e6;
+  color: #9b626b;
+  font-size: 16px;
+}
+.feedback-float-copy {
+  display: grid;
+  gap: 2px;
+  line-height: 1.15;
+}
+.feedback-float-copy strong {
+  color: #65474d;
+  font: 700 10px/1.2 var(--sans);
+}
+.feedback-float-copy small {
+  color: #9c8589;
+  font: 500 8px/1.2 var(--sans);
+  letter-spacing: .2px;
+}
+.feedback-float-arrow {
+  margin-left: 2px;
+  color: #b28a70;
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .feedback-float {
+    right: 12px;
+    bottom: max(13px, env(safe-area-inset-bottom));
+    min-height: 48px;
+    gap: 8px;
+    padding: 6px 11px 6px 7px;
+  }
+  .feedback-float-icon {
+    width: 31px;
+    height: 31px;
+    flex-basis: 31px;
+  }
+}
