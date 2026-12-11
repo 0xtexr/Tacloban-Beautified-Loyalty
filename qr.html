@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fbf6f3">
+  <meta name="description" content="Your official Tacloban Beautified Aesthetic Clinic digital loyalty card. Present your personal QR code during your clinic visit to collect a stamp.">
+  <title>Tacloban Beautified | Official Loyalty Card</title>
+  <link rel="icon" href="assets/tacloban-beautified-aesthetics.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--ink:#302a2c;--muted:#81777a;--rose:#a56d78;--rose-dark:#87515f;--cream:#fbf6f3;--line:#eadfdb;--gold:#b79a69}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 10% 5%,#f2e5e1 0,transparent 35%),radial-gradient(ellipse at 95% 90%,#efe6dc 0,transparent 32%),var(--cream);color:var(--ink);font-family:"DM Sans",sans-serif;display:grid;place-items:center;padding:28px 16px}
+    .shell{width:min(100%,520px);background:rgba(255,255,255,.9);border:1px solid rgba(222,207,201,.9);border-radius:28px;box-shadow:0 24px 70px rgba(75,52,56,.09);overflow:hidden}
+    .topline{height:5px;background:linear-gradient(90deg,#c99aa0,#e8d8c9,#b79a69)}
+    .content{padding:38px 34px 30px;text-align:center}.brand{width:86px;height:86px;object-fit:contain;margin:0 auto 18px;display:block}
+    .eyebrow{font-size:10px;letter-spacing:3px;font-weight:700;color:var(--rose);text-transform:uppercase}
+    h1{font:600 clamp(31px,7vw,42px)/1.12 "Playfair Display",serif;margin:14px 0 12px;letter-spacing:-.7px}
+    .intro{font-size:14px;line-height:1.8;color:var(--muted);max-width:390px;margin:0 auto}
+    .seal{width:58px;height:58px;border:1px solid #e7d8d1;border-radius:50%;display:grid;place-items:center;margin:27px auto 14px;color:var(--rose);font:600 21px "Playfair Display",serif;background:#fffaf8;box-shadow:0 5px 18px #6c4d5010}
+    .notice{background:#fbf7f4;border:1px solid #eee4df;border-radius:17px;padding:19px 18px;margin:20px 0 22px;text-align:left}
+    .notice strong{display:block;font-size:13px;margin-bottom:6px}.notice p{font-size:12px;line-height:1.7;color:var(--muted);margin:0}
+    .steps{display:grid;gap:12px;text-align:left;margin:22px 0 25px}.step{display:flex;gap:12px;align-items:flex-start}.num{flex:0 0 25px;height:25px;border-radius:50%;background:#f3e7e4;color:var(--rose-dark);display:grid;place-items:center;font-size:11px;font-weight:700}.step p{margin:2px 0 0;font-size:12px;line-height:1.6;color:#6f6669}.step b{color:var(--ink)}
+    .button{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;min-height:54px;border-radius:14px;background:linear-gradient(135deg,#a66f7a,#895563);color:white;text-decoration:none;font-size:13px;font-weight:700;letter-spacing:.2px;box-shadow:0 10px 22px #95616b30;transition:transform .2s,box-shadow .2s}.button:hover{transform:translateY(-2px);box-shadow:0 14px 26px #95616b38}
+    .privacy{font-size:10px;line-height:1.7;color:#a09799;margin:17px auto 0;max-width:360px}.footer{border-top:1px solid #f0e8e4;padding:17px 20px;text-align:center;color:#9a8f91;font-size:10px;letter-spacing:.6px}
+    @media(max-width:420px){.content{padding:32px 23px 25px}.shell{border-radius:23px}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="topline"></div>
+    <section class="content">
+      <img class="brand" src="assets/tacloban-beautified-aesthetics.svg" alt="Tacloban Beautified">
+      <div class="eyebrow">A little love for every visit</div>
+      <h1>Your beauty visits<br><em>deserve a reward.</em></h1>
+      <p class="intro">Welcome to the official digital loyalty card of <strong>Tacloban Beautified Aesthetic Clinic</strong>. This personal QR code helps our clinic team find your loyalty membership and record your eligible visits.</p>
+      <div class="seal">TB</div>
+      <div class="notice">
+        <strong>✦ Official clinic loyalty QR code</strong>
+        <p>This code is intended for Tacloban Beautified loyalty members. Please present it to our authorized clinic team whenever you visit so they can scan it and add your stamp.</p>
+      </div>
+      <div class="steps">
+        <div class="step"><span class="num">1</span><p><b>Visit our clinic.</b><br>Enjoy your scheduled beauty service.</p></div>
+        <div class="step"><span class="num">2</span><p><b>Show your personal QR code.</b><br>Open your loyalty account and present the code to our team.</p></div>
+        <div class="step"><span class="num">3</span><p><b>Collect your stamp.</b><br>Your eligible visit will be added to your digital loyalty card.</p></div>
+      </div>
+      <a class="button" href="./">Open My Loyalty Account <span aria-hidden="true">↗</span></a>
+      <p class="privacy">For your privacy, keep your personal QR code private and show it only to authorized Tacloban Beautified clinic staff. This page is an information page; stamps are recorded by the clinic team in the secure loyalty system.</p>
+    </section>
+    <footer class="footer">TACLOBAN BEAUTIFIED AESTHETIC CLINIC · LOYALTY CLUB</footer>
+  </main>
+</body>
+</html>
