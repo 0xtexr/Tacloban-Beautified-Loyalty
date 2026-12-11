@@ -377,7 +377,7 @@
       ]);
       if(renderId!==qrRenderSequence)return;
       box.innerHTML="";
-      new QR(box,{text:"TBLOYALTY:"+token,width:260,height:260,colorDark:"#302a2c",colorLight:"#fff",correctLevel:QR.CorrectLevel.M});
+      const scanUrl=new URL("qr.html",window.BEAUTIFIED_SITE_URL||window.location.href);\n      scanUrl.searchParams.set("code","TBLOYALTY:"+token);\n      new QR(box,{text:scanUrl.toString(),width:260,height:260,colorDark:"#302a2c",colorLight:"#fff",correctLevel:QR.CorrectLevel.M});
       const img=box.querySelector("img");
       if(img){img.alt="Your Tacloban Beautified loyalty QR code";img.style.imageRendering="pixelated";}
       if(!img&&!box.querySelector("canvas"))throw new Error("QR image was not generated.");
@@ -744,7 +744,14 @@
   }
 
   function normalizeToken(raw) {
-    const v=String(raw||"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim().replace(/^TBLOYALTY:/i,"").trim();
+    let value=String(raw||"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim();
+    if(/^https?:\/\//i.test(value)){
+      try {
+        const parsed=new URL(value);
+        value=parsed.searchParams.get("code")||parsed.searchParams.get("token")||"";
+      } catch(_){return null;}
+    }
+    const v=value.replace(/^TBLOYALTY:/i,"").trim();
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)?v:null;
   }
   function scanMessage(text) { scanned=null;const b=$("#scanResult");b.classList.remove("hidden","success");b.innerHTML='<p class="scan-message">'+esc(text)+'</p>'; }
