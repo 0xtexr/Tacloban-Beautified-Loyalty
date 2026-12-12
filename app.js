@@ -21,7 +21,7 @@
     window.BEAUTIFIED_SUPABASE_ANON_KEY,
     authOptions
   ) : null;
-  let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, missedVisitMemberId = null, selectedPhotoMemberId = null, profilePhotoUrls = {}, scanner = null, scannerRunning = false, scanLock = false, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
+  let mode = "memberLogin", user = null, members = [], report = {}, membershipActivity = [], activityOffset = 0, activityHasMore = false, missedVisitMemberId = null, selectedPhotoMemberId = null, profilePhotoUrls = {}, scanner = null, scannerRunning = false, scanLock = false, scannerStarting = false, checkinInProgress = false, scanRequestSequence = 0, scanned = null, toastTimer = null, pendingConfirmationEmail = "";
 
   let canManageMembers = false;
   let qrRenderSequence = 0;
@@ -747,7 +747,7 @@
     const v=String(raw||"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim().replace(/^TBLOYALTY:/i,"").trim();
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)?v:null;
   }
-  function scanMessage(text) { scanned=null;const b=$("#scanResult");b.classList.remove("hidden","success");b.innerHTML='<p class="scan-message">'+esc(text)+'</p>'; }
+  function scanMessage(text) { scanRequestSequence++;scanned=null;const b=$("#scanResult");b.classList.remove("hidden","success");b.innerHTML='<p class="scan-message">'+esc(text)+'</p>'; }
   function showScanned(m,success) {
     scanned=m;const visits=Number(m.visits)||0,already=!!m.visited_today,done=!!success,full=visits>=MAX,b=$("#scanResult");
     b.classList.remove("hidden","success");if(done)b.classList.add("success");
@@ -760,29 +760,58 @@
     html+='<button class="scan-reset-button" type="button" data-scan-reset>Scan another member</button>';b.innerHTML=html;
   }
   async function lookup(raw) {
-    const token=normalizeToken(raw);if(!token)return scanMessage("Invalid QR code. Scan the Tacloban Beautified loyalty QR or enter its full code.");
-    const {data,error}=await db.rpc("admin_lookup_customer_by_qr",{p_qr_token:token});if(error)return scanMessage(error.message);
-    const m=Array.isArray(data)?data[0]:data;if(!m)return scanMessage("No loyalty member was found for this QR code.");
+    const requestId=++scanRequestSequence;
+    scanned=null;
+    const token=normalizeToken(raw);
+    if(!token){if(requestId===scanRequestSequence)scanMessage("Invalid QR code. Scan the Tacloban Beautified loyalty QR or enter its full code.");return;}
+    const result=await db.rpc("admin_lookup_customer_by_qr",{p_qr_token:token});
+    if(requestId!==scanRequestSequence)return;
+    if(result.error){scanMessage(result.error.message);return;}
+    const m=Array.isArray(result.data)?result.data[0]:result.data;
+    if(!m){scanMessage("No loyalty member was found for this QR code.");return;}
     m.qr_token=token;showScanned(m,false);
   }
   async function confirmScanned() {
-    if(!scanned)return;
-    if(Number(scanned.visits)>=MAX)return toast("This card already has six visits. Redeem first.");
-    if(scanned.visited_today)return toast("A visit has already been recorded today.");
-    if(!confirm("Confirm one clinic visit for "+scanned.full_name+"?"))return;
+    if(checkinInProgress||!scanned)return;
+    const member=Object.assign({},scanned);
+    const requestId=scanRequestSequence;
+    if(Number(member.visits)>=MAX)return toast("This card already has six visits. Redeem first.");
+    if(member.visited_today)return toast("A visit has already been recorded today.");
+    if(!confirm("Confirm one clinic visit for "+member.full_name+"?"))return;
+    checkinInProgress=true;
     const btn=$("[data-scan-checkin]");if(btn){btn.disabled=true;btn.textContent="RECORDING VISIT…";}
-    const {data,error}=await db.rpc("admin_add_visit_by_qr",{p_qr_token:scanned.qr_token});
-    if(error){if(btn){btn.disabled=false;btn.textContent="✓ Confirm today’s visit (+1 stamp)";}return scanMessage(error.message);}
-    const updated=Object.assign({},scanned,{visits:Number(data),visited_today:true});await loadAdmin();showScanned(updated,true);
-    toast(Number(data)===0?updated.full_name+" completed six visits. A new card started automatically; reward ready.":updated.full_name+"'s visit has been checked in.");
+    try {
+      const {data,error}=await db.rpc("admin_add_visit_by_qr",{p_qr_token:member.qr_token});
+      if(error)throw error;
+      await loadAdmin();
+      if(requestId!==scanRequestSequence||scanned?.id!==member.id)return;
+      const updated=Object.assign({},member,{visits:Number(data),visited_today:true});
+      showScanned(updated,true);
+      toast(Number(data)===0?updated.full_name+" completed six visits. A new card started automatically; reward ready.":updated.full_name+"'s visit has been checked in.");
+    } catch(error) {
+      if(requestId===scanRequestSequence&&scanned?.id===member.id) {
+        if(btn){btn.disabled=false;btn.textContent="✓ Confirm today’s visit (+1 stamp)";}
+        toast(error.message||"The visit could not be recorded.");
+      }
+    } finally {
+      checkinInProgress=false;
+    }
   }
   async function stopScanner() {
     $("#scannerFrame").classList.add("hidden");$("#stopScannerButton").classList.add("hidden");$("#startScannerButton").classList.remove("hidden");
-    if(scanner&&scannerRunning){try{await scanner.stop();}catch(e){console.warn(e);}}
-    if(scanner){try{await scanner.clear();}catch(e){console.warn(e);}}
-    scanner=null;scannerRunning=false;scanLock=false;
+    const activeScanner=scanner;
+    const wasRunning=scannerRunning;
+    scanner=null;scannerRunning=false;
+    if(activeScanner&&wasRunning){try{await activeScanner.stop();}catch(e){console.warn("Scanner stop:",e);}}
+    if(activeScanner){try{await activeScanner.clear();}catch(e){console.warn("Scanner clear:",e);}}
   }
   async function startScanner() {
+    if(scannerStarting||scannerRunning)return;
+    scannerStarting=true;
+    scanLock=false;
+    const startButton=$("#startScannerButton");
+    if(startButton)startButton.disabled=true;
+    let activeScanner=null;
     try {
       if(typeof window.Html5Qrcode!=="function") {
         await loadBrowserLibrary("Html5Qrcode",[
@@ -790,56 +819,51 @@
           "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"
         ]);
       }
-    } catch(error) {
-      console.error("Loyalty scanner library failed to load:",error);
-      return scanMessage("Camera scanner could not load. Please refresh, allow camera access, or use manual QR entry.");
-    }
-
-    $("#scanResult").classList.add("hidden");
-    $("#scannerFrame").classList.remove("hidden");
-    $("#startScannerButton").classList.add("hidden");
-    $("#stopScannerButton").classList.remove("hidden");
-    scanner=new window.Html5Qrcode("qrReader");
-    scanLock=false;
-
-    const decoded=async text=>{
-      if(scanLock)return;
-      scanLock=true;
-      await stopScanner();
-      $("#manualQrInput").value=String(text||"").trim();
-      await lookup(text);
-    };
-    const config={
-      fps:12,
-      qrbox:(width,height)=>{
-        const side=Math.max(150,Math.floor(Math.min(width,height)*0.70));
-        return {width:Math.min(side,width),height:Math.min(side,height)};
-      },
-      aspectRatio:1,
-      disableFlip:false
-    };
-
-    try {
+      $("#scanResult").classList.add("hidden");
+      $("#scannerFrame").classList.remove("hidden");
+      $("#startScannerButton").classList.add("hidden");
+      $("#stopScannerButton").classList.remove("hidden");
+      activeScanner=new window.Html5Qrcode("qrReader");
+      scanner=activeScanner;
+      const decoded=async text=>{
+        if(scanner!==activeScanner||scanLock)return;
+        scanLock=true;
+        await stopScanner();
+        $("#manualQrInput").value=String(text||"").trim();
+        await lookup(text);
+        scanLock=false;
+      };
+      const config={
+        fps:10,
+        qrbox:(width,height)=>{
+          const side=Math.max(150,Math.floor(Math.min(width,height)*0.70));
+          return {width:Math.min(side,width),height:Math.min(side,height)};
+        },
+        aspectRatio:1,
+        disableFlip:false
+      };
       try {
-        await scanner.start({facingMode:"environment"},config,decoded,(message,error)=>{
-          if(error)console.debug("QR scan frame not decoded:",message);
-        });
+        await activeScanner.start({facingMode:"environment"},config,decoded,()=>{});
       } catch(firstCameraError) {
         console.warn("Environment-facing camera unavailable; checking device cameras.",firstCameraError);
         const cameras=await window.Html5Qrcode.getCameras();
         if(!cameras||!cameras.length)throw firstCameraError;
         const preferred=cameras.find(camera=>/back|rear|environment|world/i.test(camera.label||""))||cameras[cameras.length-1];
-        await scanner.start(preferred.id,config,decoded,()=>{});
+        await activeScanner.start(preferred.id,config,decoded,()=>{});
       }
-      scannerRunning=true;
+      if(scanner===activeScanner)scannerRunning=true;
+      else {try{await activeScanner.stop();}catch(_){}try{await activeScanner.clear();}catch(_){}}
     } catch(error) {
       console.error("Loyalty camera start failed:",error);
-      try{if(scanner)await scanner.clear();}catch(_){}
-      scanner=null;scannerRunning=false;scanLock=false;
+      if(scanner===activeScanner){scanner=null;scannerRunning=false;}
+      try{if(activeScanner)await activeScanner.clear();}catch(_){}
       $("#scannerFrame").classList.add("hidden");
       $("#startScannerButton").classList.remove("hidden");
       $("#stopScannerButton").classList.add("hidden");
       scanMessage(error.message||"Camera access unavailable. Allow camera permission, use HTTPS, or enter the QR code manually.");
+    } finally {
+      scannerStarting=false;
+      if(startButton)startButton.disabled=false;
     }
   }
   async function logout() {
@@ -911,7 +935,7 @@
     $("#markNotificationsRead").addEventListener("click",markRead);
     $("#startScannerButton").addEventListener("click",startScanner);$("#stopScannerButton").addEventListener("click",stopScanner);
     $("#manualQrForm").addEventListener("submit",async e=>{e.preventDefault();await stopScanner();await lookup($("#manualQrInput").value);});
-    $("#scanResult").addEventListener("click",async e=>{if(e.target.closest("[data-scan-checkin]"))await confirmScanned();if(e.target.closest("[data-scan-reset]")){scanned=null;$("#manualQrInput").value="";$("#scanResult").classList.add("hidden");}});
+    $("#scanResult").addEventListener("click",async e=>{if(e.target.closest("[data-scan-checkin]"))await confirmScanned();if(e.target.closest("[data-scan-reset]")){scanRequestSequence++;scanned=null;scanLock=false;$("#manualQrInput").value="";$("#scanResult").classList.add("hidden");}});
     $("#memberSearch").addEventListener("input",e=>renderRows(e.target.value));
     $("#memberStatusFilter").addEventListener("change",()=>renderRows($("#memberSearch").value||""));
     $("#memberSortBy").addEventListener("change",()=>renderRows($("#memberSearch").value||""));
