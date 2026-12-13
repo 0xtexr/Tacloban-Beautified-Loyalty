@@ -1015,7 +1015,7 @@
     if(!data.session)return;
     const sessionUser=data.session.user,{data:isAdmin,error}=await db.rpc("is_admin");if(error)return;
     user={id:sessionUser.id,email:sessionUser.email,role:isAdmin===true?"admin":"member"};
-    try{if(user.role==="admin")await loadAdmin();else {await loadMember();showDash(user.role);await sendRegistrationWelcomeEmailOnce(sessionUser);}if(user.role==="admin")showDash(user.role);}
+    try{if(user.role==="admin")await loadAdmin();else {await loadMember();showDash(user.role);const welcomeSent=await sendRegistrationWelcomeEmailOnce(sessionUser);if(welcomeSent)toast("Welcome to Tacloban Beautified! Your registration email has been sent.");else if(sessionUser.user_metadata?.tb_registered_at&&!sessionUser.user_metadata?.tb_welcome_email_sent_at)toast("Your membership is active, but the welcome email could not be sent yet.");}if(user.role==="admin")showDash(user.role);}
     catch(e){console.error(e);await db.auth.signOut();showAuth();message(e.message||"We could not load your account. Check your database setup and try again.","error");}
   }
   document.addEventListener("DOMContentLoaded",start);
