@@ -150,7 +150,7 @@
         '<div class="field"><label for="birthday">BIRTHDAY <span class="required-label">REQUIRED</span></label><input id="birthday" name="birthday" type="date" autocomplete="bday" required max="'+new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())+'"></div>'+
         '<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"></div>'+
         '<div class="field"><label for="password">CREATE PASSWORD</label><input id="password" name="password" type="password" autocomplete="new-password" placeholder="Enter a password" required></div>'+
-        '<div class="form-meta">Birthday is required to create your membership. Use a unique password of at least 12 characters; avoid using your birthday or a password used elsewhere.</div>'
+        '<div class="form-meta">Birthday is required to create your membership. Choose a password you can remember. Avoid using your birthday or a password used on other accounts.</div>'
       : '<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required maxlength="254"></div>'+
         '<div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>'+
         '<div class="form-meta">'+(admin?"For authorized clinic staff only. Log out after using a shared device.":"This browser will remember your sign-in, so you can return to your loyalty card without entering your password every time. Log out on shared devices.")+'</div>';
@@ -225,7 +225,7 @@
     $("#setupNotice").classList.add("hidden");
     $("#authForm").innerHTML =
       '<div class="field"><label for="newPassword">NEW PASSWORD</label><input id="newPassword" name="new_password" type="password" autocomplete="new-password" placeholder="Enter a password" required></div>' +
-      '<div class="field"><label for="confirmPassword">CONFIRM NEW PASSWORD</label><input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" placeholder="Enter it again" required minlength="12"></div>' +
+      '<div class="field"><label for="confirmPassword">CONFIRM NEW PASSWORD</label><input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" placeholder="Enter it again" required></div>' +
       '<p class="form-meta">Choose a password you can remember.</p>' +
       '<button class="primary-button" type="submit">SAVE NEW PASSWORD</button>';
     addPasswordVisibilityControls($("#authForm"));
