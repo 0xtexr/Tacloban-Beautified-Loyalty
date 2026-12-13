@@ -246,6 +246,26 @@
     message("Your password has been changed. Sign in using your new password.", "success");
   }
 
+  async function sendRegistrationWelcomeEmailOnce(authUser) {
+    const metadata = authUser?.user_metadata || {};
+    // Only send to accounts created through the new registration flow.
+    if (!metadata.tb_registered_at || metadata.tb_welcome_email_sent_at) return false;
+    try {
+      const { data: mailData, error: mailError } = await db.functions.invoke("send-registration-welcome", { body: {} });
+      if (mailError || !mailData?.sent) {
+        console.warn("Registration welcome email was not sent:", mailError || mailData);
+        return false;
+      }
+      const sentAt = new Date().toISOString();
+      const { error: markerError } = await db.auth.updateUser({ data: { tb_welcome_email_sent_at: sentAt } });
+      if (markerError) console.warn("Welcome email sent, but its sent marker could not be saved:", markerError);
+      return true;
+    } catch (error) {
+      console.warn("Registration welcome email request failed:", error);
+      return false;
+    }
+  }
+
   async function register(data) {
     if(!ready) throw new Error("The clinic database has not been connected yet.");
     const full=String(data.get("full_name")||"").trim(), phone=String(data.get("phone")||"").trim();
@@ -265,31 +285,22 @@
       const {data:res,error}=await db.auth.signUp({
         email,
         password:pass,
-        options:{emailRedirectTo:redirectTo,data:{full_name:full,phone,address,birthday:bday}}
+        options:{emailRedirectTo:redirectTo,data:{full_name:full,phone,address,birthday:bday,tb_registered_at:new Date().toISOString()}}
       });
       if(error) throw error;
       cooldown.success();
       if(res.session && res.user){
         pendingConfirmationEmail = "";
         user={id:res.user.id,email:res.user.email,role:"member"};
-        const welcomeEmailJob = db.functions.invoke("send-registration-welcome", { body: {} });
         await loadMember();
         showDash("member");
-        welcomeEmailJob.then(({data:mailData,error:mailError}) => {
-          if(mailError || !mailData?.sent) {
-            console.warn("Welcome email was not sent:", mailError || mailData);
-            toast("Your account is ready. Welcome email setup still needs to be connected.");
-          } else {
-            toast("Welcome! Your registration email has been sent.");
-          }
-        }).catch(error => {
-          console.warn("Welcome email request failed:", error);
-          toast("Your account is ready. The welcome email could not be sent yet.");
-        });
+        const welcomeSent = await sendRegistrationWelcomeEmailOnce(res.user);
+        if (welcomeSent) toast("Welcome to Tacloban Beautified! Your registration email has been sent.");
+        else toast("Your account is ready. We could not send the welcome email yet; please contact the clinic if it does not arrive.");
       } else {
         pendingConfirmationEmail = email;
         $("#resendConfirmationButton")?.removeAttribute("hidden");
-        message("Your account has been created. For security, open the confirmation link sent to your email. After you confirm, this website will automatically sign you in and remember this browser for your next visit. You will only need to sign in again if you log out or clear this browser’s saved data.", "success");
+        message("Your account has been created! Please open the confirmation link sent to your email to activate your membership. After confirmation, we will send your Tacloban Beautified welcome email and take you to your loyalty account.", "success");
       }
     } catch(error) {
       cooldown.failure(error);
@@ -1004,7 +1015,7 @@
     if(!data.session)return;
     const sessionUser=data.session.user,{data:isAdmin,error}=await db.rpc("is_admin");if(error)return;
     user={id:sessionUser.id,email:sessionUser.email,role:isAdmin===true?"admin":"member"};
-    try{if(user.role==="admin")await loadAdmin();else await loadMember();showDash(user.role);}
+    try{if(user.role==="admin")await loadAdmin();else {await loadMember();showDash(user.role);await sendRegistrationWelcomeEmailOnce(sessionUser);}if(user.role==="admin")showDash(user.role);}
     catch(e){console.error(e);await db.auth.signOut();showAuth();message(e.message||"We could not load your account. Check your database setup and try again.","error");}
   }
   document.addEventListener("DOMContentLoaded",start);
