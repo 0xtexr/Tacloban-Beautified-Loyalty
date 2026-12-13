@@ -149,7 +149,7 @@
         '<div class="field"><label for="address">HOME ADDRESS <span class="required-label">REQUIRED</span></label><textarea id="address" name="address" autocomplete="street-address" placeholder="House/Unit, Street, Barangay, City/Municipality, Province" required minlength="5" maxlength="400" rows="3"></textarea><small class="field-hint">Please include your barangay and city or municipality.</small></div>'+
         '<div class="field"><label for="birthday">BIRTHDAY <span class="required-label">REQUIRED</span></label><input id="birthday" name="birthday" type="date" autocomplete="bday" required max="'+new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())+'"></div>'+
         '<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"></div>'+
-        '<div class="field"><label for="password">CREATE PASSWORD</label><input id="password" name="password" type="password" autocomplete="new-password" placeholder="Use at least 12 characters" required minlength="12"></div>'+
+        '<div class="field"><label for="password">CREATE PASSWORD</label><input id="password" name="password" type="password" autocomplete="new-password" placeholder="Enter a password" required></div>'+
         '<div class="form-meta">Birthday is required to create your membership. Use a unique password of at least 12 characters; avoid using your birthday or a password used elsewhere.</div>'
       : '<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required maxlength="254"></div>'+
         '<div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>'+
@@ -224,9 +224,9 @@
     $("#formSubtitle").textContent = "Create a new password for your Tacloban Beautified account.";
     $("#setupNotice").classList.add("hidden");
     $("#authForm").innerHTML =
-      '<div class="field"><label for="newPassword">NEW PASSWORD</label><input id="newPassword" name="new_password" type="password" autocomplete="new-password" placeholder="Use at least 12 characters" required minlength="12"></div>' +
+      '<div class="field"><label for="newPassword">NEW PASSWORD</label><input id="newPassword" name="new_password" type="password" autocomplete="new-password" placeholder="Enter a password" required></div>' +
       '<div class="field"><label for="confirmPassword">CONFIRM NEW PASSWORD</label><input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" placeholder="Enter it again" required minlength="12"></div>' +
-      '<p class="form-meta">Use a unique password that you do not use for Facebook, email, or other accounts.</p>' +
+      '<p class="form-meta">Choose a password you can remember.</p>' +
       '<button class="primary-button" type="submit">SAVE NEW PASSWORD</button>';
     addPasswordVisibilityControls($("#authForm"));
     message("Your recovery link is ready. Set your new password below.", "success");
@@ -236,7 +236,7 @@
   async function saveRecoveredPassword(data) {
     const password = String(data.get("new_password") || "");
     const confirmPassword = String(data.get("confirm_password") || "");
-    if (password.length < 12) throw new Error("Use at least 12 characters for your new password.");
+    if (!password) throw new Error("Please enter your new password.");
     if (password !== confirmPassword) throw new Error("The two passwords do not match.");
     const { error } = await db.auth.updateUser({ password });
     if (error) throw error;
@@ -258,7 +258,7 @@
     if(Number.isNaN(new Date(bday+"T00:00:00").getTime())) throw new Error("Please enter a valid birthday.");
     const todayManila=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     if(bday>todayManila) throw new Error("Birthday cannot be in the future.");
-    if(pass.length<12) throw new Error("Use at least 12 characters for a stronger password.");
+    if(!pass) throw new Error("Please enter a password.");
     const cooldown = beginEmailCooldown("signup", email);
     const redirectTo = window.BEAUTIFIED_SITE_URL || "https://0xtexr.github.io/Tacloban-Beautified-Loyalty/";
     try {
