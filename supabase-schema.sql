@@ -62,8 +62,20 @@ begin
     coalesce(new.raw_user_meta_data ->> 'phone', '')
   );
 
+  -- Registration itself awards the member's first loyalty visit.
+  -- This is recorded as a normal visit so the existing Manila-day duplicate
+  -- check also prevents a second stamp on the registration date.
   insert into public.loyalty_cards (customer_id, visits, cycle_number)
-  values (new.id, 0, 1);
+  values (new.id, 1, 1);
+
+  insert into public.visit_logs (customer_id, admin_id, action, visit_number, notes)
+  values (
+    new.id,
+    null,
+    'add_visit',
+    1,
+    'Welcome bonus: first loyalty visit awarded automatically at registration.'
+  );
 
   return new;
 end;
