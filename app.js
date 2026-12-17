@@ -140,7 +140,7 @@
     const reg=mode==="register", admin=mode==="adminLogin";
     $("#formKicker").textContent=reg?"JOIN THE BEAUTY CLUB":admin?"STAFF ACCESS":"WELCOME BACK";
     $("#formTitle").innerHTML=reg?"Your rewards<br>start right here.":admin?"Welcome to the<br>back office.":"Your beauty<br>journey continues.";
-    $("#formSubtitle").textContent=reg?"Create your account and start collecting visits.":admin?"Sign in with your authorized clinic admin account.":"Sign in to see your loyalty card and visits.";
+    $("#formSubtitle").textContent=reg?"Create your account and receive your first loyalty visit automatically.":admin?"Sign in with your authorized clinic admin account.":"Sign in to see your loyalty card and visits.";
     $("#setupNotice").classList.toggle("hidden",ready);
     const submit=reg?"CREATE MY LOYALTY ACCOUNT":admin?"SIGN IN AS ADMIN":"SIGN IN TO MY ACCOUNT";
     const fields=reg
@@ -295,12 +295,12 @@
         await loadMember();
         showDash("member");
         const welcomeSent = await sendRegistrationWelcomeEmailOnce(res.user);
-        if (welcomeSent) toast("Welcome to Tacloban Beautified! Your registration email has been sent.");
-        else toast("Your account is ready. We could not send the welcome email yet; please contact the clinic if it does not arrive.");
+        if (welcomeSent) toast("Welcome to Tacloban Beautified! Your first loyalty visit has been added and your registration email has been sent.");
+        else toast("Your account is ready and your first loyalty visit has been added automatically. We could not send the welcome email yet; please contact the clinic if it does not arrive.");
       } else {
         pendingConfirmationEmail = email;
         $("#resendConfirmationButton")?.removeAttribute("hidden");
-        message("Your account has been created! Please open the confirmation link sent to your email to activate your membership. After confirmation, we will send your Tacloban Beautified welcome email and take you to your loyalty account.", "success");
+        message("Your account has been created and your first loyalty visit has been added automatically! Please open the confirmation link sent to your email to activate your membership. After confirmation, we will send your Tacloban Beautified welcome email and take you to your loyalty account.", "success");
       }
     } catch(error) {
       cooldown.failure(error);
