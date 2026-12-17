@@ -113,6 +113,9 @@ create trigger on_auth_user_created_loyalty
 after insert on auth.users
 for each row execute procedure public.handle_new_loyalty_customer();
 
+-- Only the auth.users trigger should invoke this SECURITY DEFINER function.
+revoke all on function public.handle_new_loyalty_customer() from public, anon, authenticated;
+
 -- SECURITY DEFINER keeps the admin check from being blocked by the admins table's RLS.
 create or replace function public.is_admin()
 returns boolean
