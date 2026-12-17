@@ -1,6 +1,6 @@
 # Tacloban Beautified Loyalty Club
 
-A mobile-friendly six-visit loyalty website for Tacloban Beautified. Customers register and log in to view their personal loyalty card and QR code. Authorized clinic staff sign in separately, scan a customer's QR code, confirm a visit, and redeem rewards after six visits.
+A mobile-friendly six-visit loyalty website for Tacloban Beautified. Customers register and automatically receive the first of six loyalty visits, then log in to view their personal loyalty card and QR code. Authorized clinic staff sign in separately, scan a customer's QR code, confirm a visit, and redeem rewards after six visits.
 
 ## What's included
 
@@ -8,7 +8,7 @@ A mobile-friendly six-visit loyalty website for Tacloban Beautified. Customers r
 - Individual, authorized staff/admin logins
 - A unique QR code for every customer
 - Camera scanning and manual QR-code entry fallback
-- One visit per member per Manila calendar day
+- One visit per member per Manila calendar day (registration automatically awards visit 1 of 6)
 - A maximum of six visits on each card
 - Reward redemption and a new card cycle after the sixth visit
 - Visit history, birthday list, monthly reports, member leaderboard, reward totals and staff-attributed activity
@@ -96,7 +96,7 @@ where user_id = (
 2. Staff signs in using their authorized Admin account and taps **Scan with camera**.
 3. Scan the member QR, verify the displayed customer and progress, then confirm the visit.
 4. The database records the staff member, updates the card and posts an in-app notification.
-5. A customer can receive one stamp per Manila calendar day and a maximum of six stamps per card. These rules are enforced by database functions.
+5. Registration automatically awards the customer the first stamp (1 of 6) and creates a visit-history entry. This registration stamp counts toward the one-stamp-per-Manila-day limit; staff cannot add another stamp for that member on the same day. Subsequent visits are recorded by authorized staff, with a maximum of six stamps per card. These rules are enforced by database functions.
 6. When the card reaches six visits, redeem the reward to start the next card cycle.
 
 ## 7. Test before launch
@@ -109,7 +109,7 @@ where user_id = (
 - [ ] Promote the owner account in `public.admins`.
 - [ ] Add each staff account individually.
 - [ ] Test QR scanning on a phone using the HTTPS GitHub Pages URL.
-- [ ] Test duplicate check-in blocking, six-visit limit, reward redemption and reporting.
+- [ ] Register a new test customer and confirm the card starts at 1 of 6 with a “Welcome bonus” visit-history entry.\n- [ ] Confirm staff cannot add a second visit on the registration day.\n- [ ] Test next-day check-in, six-visit limit, reward redemption and reporting.
 
 ## Notes
 
