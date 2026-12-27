@@ -1026,3 +1026,7 @@ body.admin-mode #top{padding-top:0}
 
 /* FIX: admin shortcuts belong in normal page flow; never float over content. */
 body.admin-mode .admin-command-bar{position:static!important;top:auto!important;z-index:auto!important;transform:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;margin:0 0 22px!important;flex-shrink:0}
+
+
+/* Sticky admin shortcuts: remain accessible during scroll without a detached/floating look. */
+body.admin-mode .admin-command-bar{position:sticky!important;top:12px!important;z-index:8!important;display:flex;isolation:isolate;background:#fffdfc!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 4px 14px rgba(77,49,57,.045)!important;border:1px solid #ecdedf!important;border-radius:14px!important;margin:0 0 24px!important;transform:none!important}
