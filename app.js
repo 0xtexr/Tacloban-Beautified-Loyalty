@@ -166,12 +166,14 @@
     $("#setupNotice").classList.toggle("hidden",ready);
   }
   function showAuth() {
+    document.body.classList.remove("admin-mode");
     $("#authView").classList.remove("hidden"); $("#how-it-works").classList.remove("hidden");
     $("#memberDashboard").classList.add("hidden"); $("#adminDashboard").classList.add("hidden");
     $("#logoutButton").classList.add("hidden"); $("#historyModal").classList.add("hidden");
     user=null; setMode(mode); window.scrollTo({top:0,behavior:"smooth"});
   }
   function showDash(role) {
+    document.body.classList.toggle("admin-mode",role==="admin");
     $("#authView").classList.add("hidden"); $("#how-it-works").classList.add("hidden");
     $("#memberDashboard").classList.toggle("hidden",role!=="member");
     $("#adminDashboard").classList.toggle("hidden",role!=="admin");
