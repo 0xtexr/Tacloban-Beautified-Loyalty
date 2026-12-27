@@ -60,6 +60,7 @@
   const birthday = (v) => { if (!v) return "Not provided"; const d = new Date(String(v).slice(0,10)+"T00:00:00"); return Number.isNaN(d.getTime()) ? "Not provided" : d.toLocaleDateString("en-PH",{month:"long",day:"numeric"}); };
   const fullBirthday = (v) => { if (!v) return "Not provided"; const d = new Date(String(v).slice(0,10)+"T00:00:00"); return Number.isNaN(d.getTime()) ? "Not provided" : d.toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"}); };
   const dateTime = (v) => { if (!v) return "—"; const d = new Date(v); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}); };
+  const isNewRegistration = (v) => { const t = v ? new Date(v).getTime() : NaN; return Number.isFinite(t) && Date.now() >= t && Date.now() - t < 7 * 24 * 60 * 60 * 1000; };
   const manilaToday = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   function message(text, type) { $("#authMessage").textContent = text || ""; $("#authMessage").className = "form-message" + (type ? " " + type : ""); }
   function isEmailRateLimit(error) {
@@ -452,7 +453,7 @@
     const filtered=members.filter(m=>{
       const active=m.is_active!==false;
       const statusMatch=status==="all"||(status==="archived"?!active:active);
-      const searchMatch=[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q));
+      const searchMatch=[m.full_name,m.email,m.phone,m.address,m.birthday,m.created_at].some(v=>String(v||"").toLowerCase().includes(q));
       return statusMatch&&searchMatch;
     });
     const sortBy=$("#memberSortBy")?.value||"newest";
@@ -460,9 +461,11 @@
       if(sortBy==="name")return String(a.full_name||"").localeCompare(String(b.full_name||""),"en");
       if(sortBy==="visits")return Number(b.visits||0)-Number(a.visits||0)||String(a.full_name||"").localeCompare(String(b.full_name||""),"en");
       if(sortBy==="rewards")return Number(b.rewards_available||0)-Number(a.rewards_available||0)||String(a.full_name||"").localeCompare(String(b.full_name||""),"en");
+      if(sortBy==="oldest")return new Date(a.created_at||0)-new Date(b.created_at||0);
       return new Date(b.created_at||0)-new Date(a.created_at||0);
     });
-    $("#memberDirectoryCount").textContent=filtered.length+" "+(filtered.length===1?"member":"members");
+    const newThisWeek=filtered.filter(m=>isNewRegistration(m.created_at)).length;
+    $("#memberDirectoryCount").textContent=filtered.length+" "+(filtered.length===1?"member":"members")+" · "+newThisWeek+" new this week";
     $("#adminMemberRows").innerHTML=filtered.map(m=>{
       const active=m.is_active!==false;
       const ready=Number(m.rewards_available)>0;
@@ -476,7 +479,7 @@
       const statusAction=canManageMembers
         ? '<button class="small-action '+(active?"remove-member-action":"restore-member-action")+'" data-action="'+(active?"remove":"restore")+'" data-id="'+m.id+'">'+(active?"Remove member":"Restore member")+'</button>'
         : '';
-      return '<tr class="'+(active?"":"archived-member-row")+'"><td><div class="person-cell"><button class="person-avatar profile-photo-button" type="button" data-action="photo" data-id="'+m.id+'" aria-label="'+(photo?"Change":"Add")+' profile photo for '+esc(m.full_name||"member")+'" title="'+(photo?"Change member photo":"Add member photo")+'">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'<span class="profile-photo-initials">'+esc(initials(m.full_name))+'</span>')+'<span class="profile-photo-camera" aria-hidden="true">＋</span></button><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+(active?"":" · Archived")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+statusClass+'">'+statusLabel+'</span></td><td><div class="action-buttons">'+visitActions+'<button class="small-action" data-action="history" data-id="'+m.id+'">History</button>'+statusAction+'</div></td></tr>';
+      return '<tr class="'+(active?"":"archived-member-row")+'"><td><div class="person-cell"><button class="person-avatar profile-photo-button" type="button" data-action="photo" data-id="'+m.id+'" aria-label="'+(photo?"Change":"Add")+' profile photo for '+esc(m.full_name||"member")+'" title="'+(photo?"Change member photo":"Add member photo")+'">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'<span class="profile-photo-initials">'+esc(initials(m.full_name))+'</span>')+'<span class="profile-photo-camera" aria-hidden="true">＋</span></button><span class="person-info"><b>'+esc(m.full_name||"Unnamed member")+'</b><small>'+esc(m.email||"")+(active?"":" · Archived")+'</small></span></div></td><td><span class="member-contact">'+esc(m.phone||"Not provided")+'</span></td><td><span class="member-address">'+esc(m.address||"Not provided")+'</span></td><td><span class="member-birthday">'+esc(fullBirthday(m.birthday))+'</span></td><td><span class="registration-date-time">'+esc(dateTime(m.created_at))+'</span>'+(isNewRegistration(m.created_at)?'<span class="new-member-badge">NEW</span>':'')+'</td><td><span class="visit-count">'+m.visits+' / '+MAX+'</span><span class="visit-mini">'+stamps+'</span></td><td><span class="status-pill'+statusClass+'">'+statusLabel+'</span></td><td><div class="action-buttons">'+visitActions+'<button class="small-action" data-action="history" data-id="'+m.id+'">History</button>'+statusAction+'</div></td></tr>';
     }).join("");
     $("#emptyMembers").classList.toggle("hidden",filtered.length!==0);
     $("#adminMemberRows").closest("table").classList.toggle("hidden",filtered.length===0);
@@ -508,13 +511,14 @@
     const rows=members.filter(m=>{
       const active=m.is_active!==false;
       const statusMatch=status==="all"||(status==="archived"?!active:active);
-      return statusMatch&&[m.full_name,m.email,m.phone,m.address,m.birthday].some(v=>String(v||"").toLowerCase().includes(q));
+      return statusMatch&&[m.full_name,m.email,m.phone,m.address,m.birthday,m.created_at].some(v=>String(v||"").toLowerCase().includes(q));
     });
     const sortBy=$("#memberSortBy").value||"newest";
     rows.sort((a,b)=>{
       if(sortBy==="name")return String(a.full_name||"").localeCompare(String(b.full_name||""),"en");
       if(sortBy==="visits")return Number(b.visits||0)-Number(a.visits||0);
       if(sortBy==="rewards")return Number(b.rewards_available||0)-Number(a.rewards_available||0);
+      if(sortBy==="oldest")return new Date(a.created_at||0)-new Date(b.created_at||0);
       return new Date(b.created_at||0)-new Date(a.created_at||0);
     });
     const data=[
