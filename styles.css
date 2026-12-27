@@ -1022,3 +1022,7 @@ button:disabled{cursor:not-allowed}
 /* Hide the public-site masthead while an authorized admin is in the admin dashboard. */
 body.admin-mode > .site-header{display:none!important}
 body.admin-mode #top{padding-top:0}
+
+
+/* FIX: admin shortcuts belong in normal page flow; never float over content. */
+body.admin-mode .admin-command-bar{position:static!important;top:auto!important;z-index:auto!important;transform:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;margin:0 0 22px!important;flex-shrink:0}
