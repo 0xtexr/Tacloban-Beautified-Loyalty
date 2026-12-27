@@ -1017,3 +1017,8 @@ button:disabled{cursor:not-allowed}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
 
+
+
+/* Hide the public-site masthead while an authorized admin is in the admin dashboard. */
+body.admin-mode > .site-header{display:none!important}
+body.admin-mode #top{padding-top:0}
