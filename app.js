@@ -177,7 +177,7 @@
     $("#authView").classList.add("hidden"); $("#how-it-works").classList.add("hidden");
     $("#memberDashboard").classList.toggle("hidden",role!=="member");
     $("#adminDashboard").classList.toggle("hidden",role!=="admin");
-    $("#logoutButton").classList.remove("hidden"); window.scrollTo({top:0,behavior:"smooth"});
+    $("#logoutButton").classList.toggle("hidden",role==="admin"); $("#adminLogoutButton").classList.toggle("hidden",role!=="admin"); window.scrollTo({top:0,behavior:"smooth"});
   }
   function addPasswordVisibilityControls(scope) {
     if (!scope) return;
@@ -966,7 +966,7 @@
         }
       }
     });
-    $("#logoutButton").addEventListener("click",logout);$("#saveQrButton").addEventListener("click",saveQr);$("#copyQrCodeButton").addEventListener("click",copyOwnQrCode);
+    $("#logoutButton").addEventListener("click",logout);$("#adminLogoutButton").addEventListener("click",logout);$("#saveQrButton").addEventListener("click",saveQr);$("#copyQrCodeButton").addEventListener("click",copyOwnQrCode);
     const openOwnPhotoPicker=()=>$("#ownProfilePhotoInput").click();
     $("#memberPhotoButton").addEventListener("click",openOwnPhotoPicker);
     $("#changeMemberProfilePhoto").addEventListener("click",openOwnPhotoPicker);
